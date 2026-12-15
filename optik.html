@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Optik Tarayıcı</title>
+<meta name="claude:search" content="Kamerayla optik cevap kâğıdını otomatik bulan, işaretli şıkları ve öğrenci numarasını cihazda okuyan, cevap anahtarını da bir anahtar kâğıdını tarayarak öğrenen sınav tarayıcısı. Optik form okuyucu (OMR) gibi çalışır.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#faf9f6;--fg:#1f1e1d;--card:#fff;--mut:#6b6a66;--ok:#1a7f4b;--bad:#c0392b;--ac:#c96442;--bd:#e3e1db;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1f1e1d;--fg:#f2f0ea;--card:#2b2a28;--mut:#a09e98;--ok:#4cc38a;--bad:#ff7b6b;--ac:#e08a67;--bd:#3d3b38}}
+:root[data-theme="dark"]{--bg:#1f1e1d;--fg:#f2f0ea;--card:#2b2a28;--mut:#a09e98;--ok:#4cc38a;--bad:#ff7b6b;--ac:#e08a67;--bd:#3d3b38}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:8px 0 4px}p.s{color:var(--mut);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:14px}
+.btn,button{display:block;width:100%;box-sizing:border-box;text-align:center;background:var(--ac);color:#fff;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:600;cursor:pointer;margin-bottom:8px}
+button.alt2,.btn.alt2{background:#5a5853}
+.btn.alt{background:transparent;color:var(--ac);border:1px solid var(--ac)}
+input[type=file]{display:none}
+.w{position:relative;margin-top:8px}
+video,.w canvas{width:100%;display:block;border-radius:10px}
+#ov{position:absolute;inset:0;height:100%}
+#msg{color:var(--mut);text-align:center;margin-top:8px;min-height:24px}
+#score{font-size:44px;font-weight:700;text-align:center}
+#sub{text-align:center;color:var(--mut)}
+.g{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:12px}
+.r{padding:8px 10px;border-radius:8px;border:1px solid var(--bd);font-size:14px}
+.r.ok{color:var(--ok)}.r.bad{color:var(--bad)}
+textarea{width:100%;box-sizing:border-box;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:8px;font:14px monospace}
+</style>
+</head>
+<body>
+<main>
+<h1>Optik Tarayıcı</h1>
+<p class="s">Önce anahtar kâğıdını, sonra öğrenci kâğıtlarını tara. Cevap alanını ve öğrenci numarasını kendisi bulur.</p>
+<div class="card">
+<div id="ks" style="margin-bottom:8px;color:var(--mut);font-size:14px"></div>
+<button id="camK" class="alt2">🔑 Anahtar kâğıdını tara (kamera)</button>
+<label class="btn alt" for="fk">Anahtar için fotoğraf seç</label>
+<input type="file" id="fk" accept="image/*" capture="environment">
+<button id="cam">📷 Öğrenci kâğıdını tara (kamera)</button>
+<label class="btn alt" for="f">Öğrenci için fotoğraf çek / seç</label>
+<input type="file" id="f" accept="image/*" capture="environment">
+<div class="w" id="live" hidden><video id="v" playsinline muted></video><canvas id="ov"></canvas></div>
+<div id="msg"></div>
+</div>
+<div class="card" id="res" hidden>
+<div id="no" style="text-align:center;color:var(--mut)"></div>
+<div id="score"></div><div id="sub"></div>
+<div class="g" id="g"></div>
+</div>
+<div class="card">
+<div style="margin-bottom:6px;color:var(--mut);font-size:14px">Cevap anahtarı (tarama sonrası otomatik dolar, elle de düzeltebilirsin)</div>
+<textarea id="key" rows="2" placeholder="A B C D E ..."></textarea>
+</div>
+</main>
+<canvas id="off" hidden></canvas>
+<script>
+const $=id=>document.getElementById(id);
+const msg=t=>$('msg').textContent=t;
+const getKey=()=>$('key').value.toUpperCase().match(/[A-E]/g)||[];
+const TH=.62,NQ=20;
+const kinfo=()=>$('ks').textContent=getKey().length?'Kayıtlı anahtar: '+getKey().length+' soru':'Anahtar yok: önce anahtar kâğıdını tara.';
+try{const k=localStorage.getItem('optikKey');if(k)$('key').value=k}catch(e){}
+$('key').oninput=()=>{try{localStorage.setItem('optikKey',$('key').value)}catch(e){}kinfo()};kinfo();
+
+function blobs(D,W,H){
+  const N=W*H,g=new Uint8Array(N);
+  for(let i=0;i<N;i++)g[i]=(D[4*i]*77+D[4*i+1]*150+D[4*i+2]*29)>>8;
+  const S=W+1,I=new Float64Array(S*(H+1));
+  for(let y=0;y<H;y++){let s=0;for(let x=0;x<W;x++){s+=g[y*W+x];I[(y+1)*S+x+1]=I[y*S+x+1]+s}}
+  const r=Math.max(20,Math.round(W/40)),b=new Uint8Array(N);
+  for(let y=0;y<H;y++){const y0=Math.max(0,y-r),y1=Math.min(H,y+r+1);
+    for(let x=0;x<W;x++){const x0=Math.max(0,x-r),x1=Math.min(W,x+r+1);
+      const m=(I[y1*S+x1]-I[y0*S+x1]-I[y1*S+x0]+I[y0*S+x0])/((x1-x0)*(y1-y0));
+      if(g[y*W+x]<m-15)b[y*W+x]=1}}
+  const lab=new Uint8Array(N),st=new Int32Array(N),C=[];
+  for(let s=0;s<N;s++){
+    if(!b[s]||lab[s])continue;
+    let sp=0;st[sp++]=s;lab[s]=1;let x0=W,x1=0,y0=H,y1=0;
+    while(sp){const p=st[--sp],x=p%W,y=(p-x)/W;
+      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      if(x>0&&b[p-1]&&!lab[p-1]){lab[p-1]=1;st[sp++]=p-1}
+      if(x<W-1&&b[p+1]&&!lab[p+1]){lab[p+1]=1;st[sp++]=p+1}
+      if(y>0&&b[p-W]&&!lab[p-W]){lab[p-W]=1;st[sp++]=p-W}
+      if(y<H-1&&b[p+W]&&!lab[p+W]){lab[p+W]=1;st[sp++]=p+W}}
+    const w=x1-x0+1,h=y1-y0+1;
+    if(w>=8&&h>=8&&h<=W/10&&w<=W/3&&w/h>.7&&w/h<5.5)C.push({x0,y0,w,h,cx:x0+w/2,cy:y0+h/2});
+  }
+  const C2=C.filter(a=>!C.some(o=>o!==a&&o.w>a.w&&o.x0<=a.x0&&o.y0<=a.y0&&o.x0+o.w>=a.x0+a.w&&o.y0+o.h>=a.y0+a.h));
+  return{C2,b};
+}
+function runsOf(C2,d,per){
+  const B=[];
+  for(const a of C2){
+    if(Math.abs(a.h-d)>=.28*d)continue;
+    if(Math.abs(a.w-d)<.28*d){B.push(a);continue}
+    const k=Math.round(a.w/(.97*d));
+    if(k>=2&&k<=6&&Math.abs(a.w-k*.97*d)<.3*d)
+      for(let i=0;i<k;i++)B.push({x0:a.x0+i*a.w/k,y0:a.y0,w:a.w/k,h:a.h,cx:a.x0+(i+.5)*a.w/k,cy:a.cy});
+  }
+  if(B.length<per*2)return null;
+  const an=[];
+  for(const p of B)for(const q of B){if(p===q)continue;
+    const dx=q.cx-p.cx,dy=q.cy-p.cy,L=Math.hypot(dx,dy);
+    if(dx>0&&L>d&&L<1.45*d&&Math.abs(dy)<.45*L)an.push(Math.atan2(dy,dx))}
+  an.sort((p,q)=>p-q);
+  const th=an.length?an[an.length>>1]:0,co=Math.cos(th),si=Math.sin(th);
+  B.forEach(a=>{a.x=a.cx*co+a.cy*si;a.y=-a.cx*si+a.cy*co});
+  const nx=new Map(),hl=new Set();
+  for(const p of B){let bq=null,bg=9e9;
+    for(const q of B){const gx=q.x-p.x;
+      if(gx>.8*d&&gx<1.7*d&&Math.abs(q.y-p.y)<.35*d&&gx<bg){bg=gx;bq=q}}
+    if(bq){nx.set(p,bq);hl.add(bq)}}
+  const runs=[];
+  for(const p of B){if(hl.has(p)||!nx.has(p))continue;
+    const run=[p];let c=p;while(nx.has(c)&&run.length<=per){c=nx.get(c);run.push(c)}
+    if(run.length==per)runs.push({bs:run,x:run[0].x,y:run.reduce((s,a)=>s+a.y,0)/per})}
+  return{B,runs};
+}
+function colsOf(runs,d){
+  const s=runs.slice().sort((p,q)=>p.x-q.x),cols=[];
+  s.forEach(u=>{const c=cols[cols.length-1];if(c&&u.x-c[0].x<2*d)c.push(u);else cols.push([u])});
+  return cols;
+}
+function best(C2,per,W,score){
+  let bd=0,bs=0;
+  for(let d=10;d<=Math.min(80,W/10);d++){const r=runsOf(C2,d,per);if(!r)continue;const s=score(r,d);if(s>bs){bs=s;bd=d}}
+  return bd?{d:bd,...runsOf(C2,bd,per)}:null;
+}
+function fills(B,b,W,H,d){
+  const rr=Math.max(2,Math.round(.3*d));
+  B.forEach(a=>{let t=0,n=0;
+    for(let dy=-rr;dy<=rr;dy++)for(let dx=-rr;dx<=rr;dx++){
+      if(dx*dx+dy*dy>rr*rr)continue;
+      const X=Math.round(a.cx)+dx,Y=Math.round(a.cy)+dy;
+      if(X<0||Y<0||X>=W||Y>=H)continue;n++;t+=b[Y*W+X]}
+    a.f=n?t/n:0});
+}
+function analyze(D,W,H){
+  const {C2,b}=blobs(D,W,H);
+  if(C2.length<20)return{B:[],ans:null,d:0};
+  const A=best(C2,5,W,(r,d)=>{return colsOf(r.runs,d).reduce((t,x)=>t+(x.length==5?5:0),0)});
+  if(!A)return{B:C2,ans:null,d:0};
+  fills(A.B,b,W,H,A.d);
+  A.runs.forEach(u=>u.bs.forEach(a=>a.g=1));
+  const ans=[],extra=[];
+  const cols=colsOf(A.runs,A.d).filter(c=>c.length==5);cols.forEach(c=>c.sort((p,q)=>p.y-q.y));
+  while(cols.length>=2&&cols.length<NQ/5){
+    const L=cols[cols.length-1],P=cols[cols.length-2];
+    const nc=L.map((u,i)=>{const dx=u.bs[0].cx-P[i].bs[0].cx,dy=u.bs[0].cy-P[i].bs[0].cy;
+      return{bs:u.bs.map(a=>({cx:a.cx+dx,cy:a.cy+dy,w:a.w,h:a.h,g:1})),x:u.x+dx,y:u.y+dy}});
+    if(nc.some(u=>u.bs.some(a=>a.cx<0||a.cy<0||a.cx>W-A.d/2||a.cy>H-A.d/2)))break;
+    const nb=nc.flatMap(u=>u.bs);fills(nb,b,W,H,A.d);extra.push(...nb);cols.push(nc)}
+  cols.forEach((c,ci)=>{
+    c.forEach((u,ri)=>{const m=u.bs.map((a,k)=>a.f>TH?'ABCDE'[k]:'').join('');ans[ci*5+ri]=m.length==1?m:'-'})});
+  let no='';
+  const Dg=best(C2,8,W,r=>r.runs.length==10?10:0);
+  if(Dg){fills(Dg.B,b,W,H,Dg.d);Dg.runs.forEach(u=>u.bs.forEach(a=>a.g=1));
+    const rs=Dg.runs.slice().sort((p,q)=>p.y-q.y);
+    for(let k=0;k<8;k++){const m=[];rs.forEach((u,i)=>{if(u.bs[k].f>TH)m.push(i)});no+=m.length==1?m[0]:'?'}}
+  return{B:C2.concat(extra),ans,no,d:A.d};
+}
+
+function draw(res,ctx,W,H){
+  ctx.clearRect(0,0,W,H);
+  (res.B||[]).forEach(a=>{if(!a.g&&res.ans)return;
+    ctx.beginPath();ctx.arc(a.cx,a.cy,(a.w)/2,0,7);
+    ctx.lineWidth=2;ctx.strokeStyle=a.g?'#2ecc71':'rgba(150,150,150,.6)';ctx.stroke();
+    if(a.g&&a.f>TH){ctx.fillStyle='rgba(46,204,113,.55)';ctx.fill()}});
+}
+function say(t){const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';try{speechSynthesis.speak(u)}catch(e){}}
+function setKey(ans){
+  const bad=ans.map((a,i)=>a=='-'?i+1:0).filter(Boolean);
+  if(bad.length){msg('Anahtarda boş/çift işaret var: '+bad.join(', ')+'. Tekrar tara.');return}
+  $('key').value=ans.join(' ');$('key').oninput();msg('Anahtar kaydedildi ('+ans.length+' soru). Şimdi öğrenci kâğıtlarını tara.');say('Anahtar kaydedildi.');
+}
+function show(ans,no){
+  const key=getKey();
+  if(!key.length){msg('Önce anahtar kâğıdını tara.');return}
+  let ok=0;const g=$('g');g.textContent='';
+  ans.forEach((a,i)=>{const good=a===key[i];if(good)ok++;
+    const d=document.createElement('div');d.className='r '+(good?'ok':'bad');
+    d.textContent=(i+1)+'. '+a+(good?' ✓':' ✗ (doğru: '+(key[i]||'?')+')');g.appendChild(d)});
+  $('no').textContent=no?'Öğrenci no: 20'+no:'';
+  $('score').textContent=ok+' / '+ans.length;
+  $('sub').textContent='100 üzerinden '+Math.round(ok*100/ans.length);
+  $('res').hidden=false;
+  say('Puanın yüz üzerinden '+Math.round(ok*100/ans.length)+', '+ans.length+' sorudan '+ok+' doğru.');
+}
+const done=(res,mode)=>{
+  if(res.ans.length!=NQ){msg(res.ans.length+' soru bulundu, '+NQ+' bekleniyordu. Kâğıdın tamamı net görünsün, tekrar tara.');return}
+  mode=='key'?setKey(res.ans):show(res.ans,res.no)};
+
+let stream=null,last='',same=0,mode='student';
+function stop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('live').hidden=true}
+function loop(){
+  if(!stream)return;
+  const v=$('v'),vw=v.videoWidth;
+  if(vw){
+    const W=Math.min(1600,vw),H=Math.round(v.videoHeight*W/vw),c=$('off');
+    c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});
+    x.drawImage(v,0,0,W,H);
+    const res=analyze(x.getImageData(0,0,W,H).data,W,H);
+    const ov=$('ov');ov.width=W;ov.height=H;draw(res,ov.getContext('2d'),W,H);
+    if(res.ans){
+      const k=res.ans.join('')+res.no;same=k===last?same+1:1;last=k;
+      msg('Okunuyor… sabit tut ('+same+'/3)');
+      if(same>=3&&res.ans.length==NQ){stop();msg('');done(res,mode);return}
+    }else{same=0;last='';msg('Cevap alanı aranıyor… ('+res.B.length+' daire)')}
+  }
+  setTimeout(loop,400);
+}
+async function startCam(m){
+  mode=m;$('res').hidden=true;last='';same=0;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920}},audio:false});
+    const v=$('v');v.srcObject=stream;await v.play();$('live').hidden=false;msg('Cevap alanını kadraja al');loop();
+  }catch(e){stream=null;msg('Kamera açılamadı. Fotoğraf seçme düğmesini kullan.')}
+}
+$('cam').onclick=()=>startCam('student');
+$('camK').onclick=()=>startCam('key');
+async function fromFile(file,m){
+  if(!file)return;
+  $('res').hidden=true;msg('Okunuyor…');
+  const bm=await createImageBitmap(file),s=Math.min(1,2600/Math.max(bm.width,bm.height));
+  const W=Math.round(bm.width*s),H=Math.round(bm.height*s),c=$('off');
+  c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});
+  x.drawImage(bm,0,0,W,H);
+  const res=analyze(x.getImageData(0,0,W,H).data,W,H);
+  if(res.ans){msg('');done(res,m)}
+  else msg('Cevap alanı bulunamadı. Daha yakından, düz ve aydınlık çek.');
+}
+$('f').onchange=e=>fromFile(e.target.files[0],'student');
+$('fk').onchange=e=>fromFile(e.target.files[0],'key');
+</script>
+</body>
+</html>
