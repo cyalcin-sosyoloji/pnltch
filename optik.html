@@ -2,238 +2,259 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<title>Optik Tarayıcı</title>
-<meta name="claude:search" content="Kamerayla optik cevap kâğıdını otomatik bulan, işaretli şıkları ve öğrenci numarasını cihazda okuyan, cevap anahtarını da bir anahtar kâğıdını tarayarak öğrenen sınav tarayıcısı. Optik form okuyucu (OMR) gibi çalışır.">
+<title>Optik Okuyucu</title>
+<meta name="claude:search" content="Telefon kamerasıyla optik formu canlı tarayan araç. Kamera çerçeveyi otomatik bulur, perspektifi düzeltir, 20 soruluk işaretleri okur ve cevap anahtarıyla puanlar. Optik okuyucu veya OMR tarayıcı gibi çalışır.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--bg:#faf9f6;--fg:#1f1e1d;--card:#fff;--mut:#6b6a66;--ok:#1a7f4b;--bad:#c0392b;--ac:#c96442;--bd:#e3e1db;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1f1e1d;--fg:#f2f0ea;--card:#2b2a28;--mut:#a09e98;--ok:#4cc38a;--bad:#ff7b6b;--ac:#e08a67;--bd:#3d3b38}}
-:root[data-theme="dark"]{--bg:#1f1e1d;--fg:#f2f0ea;--card:#2b2a28;--mut:#a09e98;--ok:#4cc38a;--bad:#ff7b6b;--ac:#e08a67;--bd:#3d3b38}
+:root{--bg:#f7f6f2;--fg:#1d1d1b;--card:#fff;--mut:#6b6b66;--ac:#1f5fd1;--ok:#1a7f3c;--bad:#c62828;--bd:#d9d7cf;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161616;--fg:#eee;--card:#222;--mut:#a09f98;--ac:#6ea0ff;--ok:#5fd18a;--bad:#ff7b7b;--bd:#3a3a38;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#161616;--fg:#eee;--card:#222;--mut:#a09f98;--ac:#6ea0ff;--ok:#5fd18a;--bad:#ff7b7b;--bd:#3a3a38;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
-main{max-width:560px;margin:0 auto;padding:16px}
-h1{font-size:22px;margin:8px 0 4px}p.s{color:var(--mut);margin:0 0 16px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:14px}
-.btn,button{display:block;width:100%;box-sizing:border-box;text-align:center;background:var(--ac);color:#fff;border:0;border-radius:12px;padding:14px;font-size:16px;font-weight:600;cursor:pointer;margin-bottom:8px}
-button.alt2,.btn.alt2{background:#5a5853}
-.btn.alt{background:transparent;color:var(--ac);border:1px solid var(--ac)}
-input[type=file]{display:none}
-.w{position:relative;margin-top:8px}
-video,.w canvas{width:100%;display:block;border-radius:10px}
-#ov{position:absolute;inset:0;height:100%}
-#msg{color:var(--mut);text-align:center;margin-top:8px;min-height:24px}
-#score{font-size:44px;font-weight:700;text-align:center}
-#sub{text-align:center;color:var(--mut)}
-.g{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:12px}
-.r{padding:8px 10px;border-radius:8px;border:1px solid var(--bd);font-size:14px}
-.r.ok{color:var(--ok)}.r.bad{color:var(--bad)}
-textarea{width:100%;box-sizing:border-box;background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:8px;font:14px monospace}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:920px;margin:0 auto;padding:16px}
+h1{font-size:1.3rem;margin:0 0 4px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin:12px 0}
+p.m{color:var(--mut);margin:4px 0 8px;font-size:.9rem}
+canvas,video{max-width:100%;border-radius:8px;display:block}
+#cam{position:relative;background:#000;border-radius:8px;overflow:hidden;min-height:60px}
+#cam video{width:100%;height:auto;border-radius:0}
+#cam canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:0}
+#duz{width:100%;height:auto}
+button,input[type=file]::file-selector-button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:10px 14px;font:inherit;cursor:pointer}
+button.g{background:transparent;color:var(--fg);border:1px solid var(--bd)}
+input[type=text]{width:100%;box-sizing:border-box;padding:9px;font:inherit;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg);letter-spacing:.15em;text-transform:uppercase}
+label{display:flex;align-items:center;gap:8px;font-size:.9rem;margin:6px 0}
+label input[type=range]{flex:1}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+td,th{border-bottom:1px solid var(--bd);padding:5px 8px;text-align:center}
+.ok{color:var(--ok);font-weight:600}.bad{color:var(--bad);font-weight:600}
+#skor{font-size:1.2rem;font-weight:700;margin-top:8px}
 </style>
 </head>
 <body>
 <main>
-<h1>Optik Tarayıcı</h1>
-<p class="s">Önce anahtar kâğıdını, sonra öğrenci kâğıtlarını tara. Cevap alanını ve öğrenci numarasını kendisi bulur.</p>
+<h1>Optik Okuyucu</h1>
+<p class="m">Kamerayı aç, kâğıdı dik tut (kalın çerçeve altta). Çerçeve bulunup sabitlenince otomatik okur.</p>
+
 <div class="card">
-<div id="ks" style="margin-bottom:8px;color:var(--mut);font-size:14px"></div>
-<button id="camK" class="alt2">🔑 Anahtar kâğıdını tara (kamera)</button>
-<label class="btn alt" for="fk">Anahtar için fotoğraf seç</label>
-<input type="file" id="fk" accept="image/*" capture="environment">
-<button id="cam">📷 Öğrenci kâğıdını tara (kamera)</button>
-<label class="btn alt" for="f">Öğrenci için fotoğraf çek / seç</label>
-<input type="file" id="f" accept="image/*" capture="environment">
-<div class="w" id="live" hidden><video id="v" playsinline muted></video><canvas id="ov"></canvas></div>
-<div id="msg"></div>
+  <div class="row">
+    <button id="ac">Kamerayı aç</button>
+    <button class="g" id="yeni" hidden>Yeniden tara</button>
+    <input type="file" id="dosya" accept="image/*" capture="environment">
+  </div>
+  <p class="m" id="durum">Hazır.</p>
+  <div id="cam" hidden><video id="vid" playsinline muted></video><canvas id="ov"></canvas></div>
 </div>
-<div class="card" id="res" hidden>
-<div id="no" style="text-align:center;color:var(--mut)"></div>
-<div id="score"></div><div id="sub"></div>
-<div class="g" id="g"></div>
-</div>
+
 <div class="card">
-<div style="margin-bottom:6px;color:var(--mut);font-size:14px">Cevap anahtarı (tarama sonrası otomatik dolar, elle de düzeltebilirsin)</div>
-<textarea id="key" rows="2" placeholder="A B C D E ..."></textarea>
+  <b>Cevap anahtarı</b> <span class="m">(20 harf)</span>
+  <input type="text" id="anahtar" maxlength="20" placeholder="ABCDABCDABCDABCDABCD">
+</div>
+
+<div class="card" id="sonuc" hidden>
+  <canvas id="duz" width="1288" height="487"></canvas>
+  <label>Yatay kaydır <input type="range" id="dx" min="-40" max="40" value="0"></label>
+  <label>Dikey kaydır <input type="range" id="dy" min="-40" max="40" value="0"></label>
+  <label>Baloncuk yarıçapı <input type="range" id="rr" min="5" max="16" value="9"></label>
+  <label>Hassasiyet <input type="range" id="th" min="10" max="120" value="45"></label>
+  <div id="skor"></div>
+  <div class="wrap"><table id="tab"></table></div>
 </div>
 </main>
-<canvas id="off" hidden></canvas>
+
 <script>
-const $=id=>document.getElementById(id);
-const msg=t=>$('msg').textContent=t;
-const getKey=()=>$('key').value.toUpperCase().match(/[A-E]/g)||[];
-const TH=.62,NQ=20;
-const kinfo=()=>$('ks').textContent=getKey().length?'Kayıtlı anahtar: '+getKey().length+' soru':'Anahtar yok: önce anahtar kâğıdını tara.';
-try{const k=localStorage.getItem('optikKey');if(k)$('key').value=k}catch(e){}
-$('key').oninput=()=>{try{localStorage.setItem('optikKey',$('key').value)}catch(e){}kinfo()};kinfo();
+const W = 1288, H = 487;
+const AX = [0.328, 0.495, 0.666, 0.829], STEP = 0.0268;
+const RY = [0.142, 0.209, 0.281, 0.353, 0.419];
+const $ = id => document.getElementById(id);
+const vid = $('vid'), ov = $('ov'), oc = ov.getContext('2d');
+const duz = $('duz'), dc = duz.getContext('2d');
+let stream = null, timer = null, son = null, kararli = 0, gray = null, baz = null;
 
-function blobs(D,W,H){
-  const N=W*H,g=new Uint8Array(N);
-  for(let i=0;i<N;i++)g[i]=(D[4*i]*77+D[4*i+1]*150+D[4*i+2]*29)>>8;
-  const S=W+1,I=new Float64Array(S*(H+1));
-  for(let y=0;y<H;y++){let s=0;for(let x=0;x<W;x++){s+=g[y*W+x];I[(y+1)*S+x+1]=I[y*S+x+1]+s}}
-  const r=Math.max(20,Math.round(W/40)),b=new Uint8Array(N);
-  for(let y=0;y<H;y++){const y0=Math.max(0,y-r),y1=Math.min(H,y+r+1);
-    for(let x=0;x<W;x++){const x0=Math.max(0,x-r),x1=Math.min(W,x+r+1);
-      const m=(I[y1*S+x1]-I[y0*S+x1]-I[y1*S+x0]+I[y0*S+x0])/((x1-x0)*(y1-y0));
-      if(g[y*W+x]<m-15)b[y*W+x]=1}}
-  const lab=new Uint8Array(N),st=new Int32Array(N),C=[];
-  for(let s=0;s<N;s++){
-    if(!b[s]||lab[s])continue;
-    let sp=0;st[sp++]=s;lab[s]=1;let x0=W,x1=0,y0=H,y1=0;
-    while(sp){const p=st[--sp],x=p%W,y=(p-x)/W;
-      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
-      if(x>0&&b[p-1]&&!lab[p-1]){lab[p-1]=1;st[sp++]=p-1}
-      if(x<W-1&&b[p+1]&&!lab[p+1]){lab[p+1]=1;st[sp++]=p+1}
-      if(y>0&&b[p-W]&&!lab[p-W]){lab[p-W]=1;st[sp++]=p-W}
-      if(y<H-1&&b[p+W]&&!lab[p+W]){lab[p+W]=1;st[sp++]=p+W}}
-    const w=x1-x0+1,h=y1-y0+1;
-    if(w>=8&&h>=8&&h<=W/10&&w<=W/3&&w/h>.7&&w/h<5.5)C.push({x0,y0,w,h,cx:x0+w/2,cy:y0+h/2});
+/* ---------- çerçeve bulma (saf JS) ---------- */
+function bul(el, sw, sh) {
+  const w = 640, s = w / sw, h = Math.round(sh * s);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(el, 0, 0, w, h);
+  const d = x.getImageData(0, 0, w, h).data, n = w * h;
+  const g = new Float32Array(n);
+  for (let i = 0; i < n; i++) g[i] = 0.299 * d[i*4] + 0.587 * d[i*4+1] + 0.114 * d[i*4+2];
+  // integral görüntü + uyarlamalı eşik
+  const I = new Float64Array((w + 1) * (h + 1));
+  for (let j = 0; j < h; j++) { let r = 0;
+    for (let i = 0; i < w; i++) { r += g[j*w+i]; I[(j+1)*(w+1)+i+1] = I[j*(w+1)+i+1] + r; } }
+  let b = new Uint8Array(n); const R = 10;
+  for (let j = 0; j < h; j++) { const y0 = Math.max(0, j-R), y1 = Math.min(h, j+R+1);
+    for (let i = 0; i < w; i++) { const x0 = Math.max(0, i-R), x1 = Math.min(w, i+R+1);
+      const m = (I[y1*(w+1)+x1] - I[y0*(w+1)+x1] - I[y1*(w+1)+x0] + I[y0*(w+1)+x0]) / ((x1-x0)*(y1-y0));
+      b[j*w+i] = g[j*w+i] < m - 14 ? 1 : 0; } }
+  // hafif genişletme (soluk teksir çizgilerini birleştirir)
+  const e = new Uint8Array(b);
+  for (let j = 1; j < h-1; j++) for (let i = 1; i < w-1; i++) { const k = j*w+i;
+    if (!b[k] && (b[k-1] || b[k+1] || b[k-w] || b[k+w])) e[k] = 1; }
+  // bağlı bileşenler
+  const seen = new Uint8Array(n), st = new Int32Array(n);
+  let best = null, bs = 0;
+  for (let k0 = 0; k0 < n; k0++) {
+    if (!e[k0] || seen[k0]) continue;
+    let sp = 0, cnt = 0; st[sp++] = k0; seen[k0] = 1;
+    let mnx = w, mxx = 0, mny = h, mxy = 0;
+    let a = [1e9, 0, 0], bb = [-1e9, 0, 0], cc = [-1e9, 0, 0], dd = [1e9, 0, 0]; // s min, s max, d max, d min
+    while (sp) {
+      const k = st[--sp], px = k % w, py = (k / w) | 0; cnt++;
+      if (px < mnx) mnx = px; if (px > mxx) mxx = px; if (py < mny) mny = py; if (py > mxy) mxy = py;
+      const sm = px + py, df = px - py;
+      if (sm < a[0]) a = [sm, px, py]; if (sm > bb[0]) bb = [sm, px, py];
+      if (df > cc[0]) cc = [df, px, py]; if (df < dd[0]) dd = [df, px, py];
+      if (px > 0 && e[k-1] && !seen[k-1]) { seen[k-1] = 1; st[sp++] = k-1; }
+      if (px < w-1 && e[k+1] && !seen[k+1]) { seen[k+1] = 1; st[sp++] = k+1; }
+      if (py > 0 && e[k-w] && !seen[k-w]) { seen[k-w] = 1; st[sp++] = k-w; }
+      if (py < h-1 && e[k+w] && !seen[k+w]) { seen[k+w] = 1; st[sp++] = k+w; }
+    }
+    const bw = mxx - mnx, bh = mxy - mny;
+    if (bw < w * 0.3 || bh < 20) continue;
+    const ar = bw / bh, dol = cnt / (bw * bh);
+    if (ar > 1.7 && ar < 4 && dol < 0.45 && bw * bh > bs) {
+      bs = bw * bh; best = [[a[1], a[2]], [cc[1], cc[2]], [bb[1], bb[2]], [dd[1], dd[2]]];
+    }
   }
-  const C2=C.filter(a=>!C.some(o=>o!==a&&o.w>a.w&&o.x0<=a.x0&&o.y0<=a.y0&&o.x0+o.w>=a.x0+a.w&&o.y0+o.h>=a.y0+a.h));
-  return{C2,b};
-}
-function runsOf(C2,d,per){
-  const B=[];
-  for(const a of C2){
-    if(Math.abs(a.h-d)>=.28*d)continue;
-    if(Math.abs(a.w-d)<.28*d){B.push(a);continue}
-    const k=Math.round(a.w/(.97*d));
-    if(k>=2&&k<=6&&Math.abs(a.w-k*.97*d)<.3*d)
-      for(let i=0;i<k;i++)B.push({x0:a.x0+i*a.w/k,y0:a.y0,w:a.w/k,h:a.h,cx:a.x0+(i+.5)*a.w/k,cy:a.cy});
-  }
-  if(B.length<per*2)return null;
-  const an=[];
-  for(const p of B)for(const q of B){if(p===q)continue;
-    const dx=q.cx-p.cx,dy=q.cy-p.cy,L=Math.hypot(dx,dy);
-    if(dx>0&&L>d&&L<1.45*d&&Math.abs(dy)<.45*L)an.push(Math.atan2(dy,dx))}
-  an.sort((p,q)=>p-q);
-  const th=an.length?an[an.length>>1]:0,co=Math.cos(th),si=Math.sin(th);
-  B.forEach(a=>{a.x=a.cx*co+a.cy*si;a.y=-a.cx*si+a.cy*co});
-  const nx=new Map(),hl=new Set();
-  for(const p of B){let bq=null,bg=9e9;
-    for(const q of B){const gx=q.x-p.x;
-      if(gx>.8*d&&gx<1.7*d&&Math.abs(q.y-p.y)<.35*d&&gx<bg){bg=gx;bq=q}}
-    if(bq){nx.set(p,bq);hl.add(bq)}}
-  const runs=[];
-  for(const p of B){if(hl.has(p)||!nx.has(p))continue;
-    const run=[p];let c=p;while(nx.has(c)&&run.length<=per){c=nx.get(c);run.push(c)}
-    if(run.length==per)runs.push({bs:run,x:run[0].x,y:run.reduce((s,a)=>s+a.y,0)/per})}
-  return{B,runs};
-}
-function colsOf(runs,d){
-  const s=runs.slice().sort((p,q)=>p.x-q.x),cols=[];
-  s.forEach(u=>{const c=cols[cols.length-1];if(c&&u.x-c[0].x<2*d)c.push(u);else cols.push([u])});
-  return cols;
-}
-function best(C2,per,W,score){
-  let bd=0,bs=0;
-  for(let d=10;d<=Math.min(80,W/10);d++){const r=runsOf(C2,d,per);if(!r)continue;const s=score(r,d);if(s>bs){bs=s;bd=d}}
-  return bd?{d:bd,...runsOf(C2,bd,per)}:null;
-}
-function fills(B,b,W,H,d){
-  const rr=Math.max(2,Math.round(.3*d));
-  B.forEach(a=>{let t=0,n=0;
-    for(let dy=-rr;dy<=rr;dy++)for(let dx=-rr;dx<=rr;dx++){
-      if(dx*dx+dy*dy>rr*rr)continue;
-      const X=Math.round(a.cx)+dx,Y=Math.round(a.cy)+dy;
-      if(X<0||Y<0||X>=W||Y>=H)continue;n++;t+=b[Y*W+X]}
-    a.f=n?t/n:0});
-}
-function analyze(D,W,H){
-  const {C2,b}=blobs(D,W,H);
-  if(C2.length<20)return{B:[],ans:null,d:0};
-  const A=best(C2,5,W,(r,d)=>{return colsOf(r.runs,d).reduce((t,x)=>t+(x.length==5?5:0),0)});
-  if(!A)return{B:C2,ans:null,d:0};
-  fills(A.B,b,W,H,A.d);
-  A.runs.forEach(u=>u.bs.forEach(a=>a.g=1));
-  const ans=[],extra=[];
-  const cols=colsOf(A.runs,A.d).filter(c=>c.length==5);cols.forEach(c=>c.sort((p,q)=>p.y-q.y));
-  while(cols.length>=2&&cols.length<NQ/5){
-    const L=cols[cols.length-1],P=cols[cols.length-2];
-    const nc=L.map((u,i)=>{const dx=u.bs[0].cx-P[i].bs[0].cx,dy=u.bs[0].cy-P[i].bs[0].cy;
-      return{bs:u.bs.map(a=>({cx:a.cx+dx,cy:a.cy+dy,w:a.w,h:a.h,g:1})),x:u.x+dx,y:u.y+dy}});
-    if(nc.some(u=>u.bs.some(a=>a.cx<0||a.cy<0||a.cx>W-A.d/2||a.cy>H-A.d/2)))break;
-    const nb=nc.flatMap(u=>u.bs);fills(nb,b,W,H,A.d);extra.push(...nb);cols.push(nc)}
-  cols.forEach((c,ci)=>{
-    c.forEach((u,ri)=>{const m=u.bs.map((a,k)=>a.f>TH?'ABCDE'[k]:'').join('');ans[ci*5+ri]=m.length==1?m:'-'})});
-  let no='';
-  const Dg=best(C2,8,W,r=>r.runs.length==10?10:0);
-  if(Dg){fills(Dg.B,b,W,H,Dg.d);Dg.runs.forEach(u=>u.bs.forEach(a=>a.g=1));
-    const rs=Dg.runs.slice().sort((p,q)=>p.y-q.y);
-    for(let k=0;k<8;k++){const m=[];rs.forEach((u,i)=>{if(u.bs[k].f>TH)m.push(i)});no+=m.length==1?m[0]:'?'}}
-  return{B:C2.concat(extra),ans,no,d:A.d};
+  return best ? { q: best, s, w, h } : null;
 }
 
-function draw(res,ctx,W,H){
-  ctx.clearRect(0,0,W,H);
-  (res.B||[]).forEach(a=>{if(!a.g&&res.ans)return;
-    ctx.beginPath();ctx.arc(a.cx,a.cy,(a.w)/2,0,7);
-    ctx.lineWidth=2;ctx.strokeStyle=a.g?'#2ecc71':'rgba(150,150,150,.6)';ctx.stroke();
-    if(a.g&&a.f>TH){ctx.fillStyle='rgba(46,204,113,.55)';ctx.fill()}});
-}
-function say(t){const u=new SpeechSynthesisUtterance(t);u.lang='tr-TR';try{speechSynthesis.speak(u)}catch(e){}}
-function setKey(ans){
-  const bad=ans.map((a,i)=>a=='-'?i+1:0).filter(Boolean);
-  if(bad.length){msg('Anahtarda boş/çift işaret var: '+bad.join(', ')+'. Tekrar tara.');return}
-  $('key').value=ans.join(' ');$('key').oninput();msg('Anahtar kaydedildi ('+ans.length+' soru). Şimdi öğrenci kâğıtlarını tara.');say('Anahtar kaydedildi.');
-}
-function show(ans,no){
-  const key=getKey();
-  if(!key.length){msg('Önce anahtar kâğıdını tara.');return}
-  let ok=0;const g=$('g');g.textContent='';
-  ans.forEach((a,i)=>{const good=a===key[i];if(good)ok++;
-    const d=document.createElement('div');d.className='r '+(good?'ok':'bad');
-    d.textContent=(i+1)+'. '+a+(good?' ✓':' ✗ (doğru: '+(key[i]||'?')+')');g.appendChild(d)});
-  $('no').textContent=no?'Öğrenci no: 20'+no:'';
-  $('score').textContent=ok+' / '+ans.length;
-  $('sub').textContent='100 üzerinden '+Math.round(ok*100/ans.length);
-  $('res').hidden=false;
-  say('Puanın yüz üzerinden '+Math.round(ok*100/ans.length)+', '+ans.length+' sorudan '+ok+' doğru.');
-}
-const done=(res,mode)=>{
-  if(res.ans.length!=NQ){msg(res.ans.length+' soru bulundu, '+NQ+' bekleniyordu. Kâğıdın tamamı net görünsün, tekrar tara.');return}
-  mode=='key'?setKey(res.ans):show(res.ans,res.no)};
+/* ---------- kamera döngüsü ---------- */
+$('ac').onclick = async () => {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
+  } catch (e) { $('durum').textContent = 'Kamera açılamadı. Aşağıdaki "Dosya seç" ile fotoğraf çekebilirsin.'; return; }
+  vid.srcObject = stream; await vid.play();
+  $('cam').hidden = false; $('ac').hidden = true; $('yeni').hidden = true; $('sonuc').hidden = true;
+  ov.width = 640; ov.height = Math.round(640 * vid.videoHeight / vid.videoWidth);
+  son = null; kararli = 0; $('durum').textContent = 'Çerçeve aranıyor…';
+  timer = setInterval(dongu, 180);
+};
 
-let stream=null,last='',same=0,mode='student';
-function stop(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('live').hidden=true}
-function loop(){
-  if(!stream)return;
-  const v=$('v'),vw=v.videoWidth;
-  if(vw){
-    const W=Math.min(1600,vw),H=Math.round(v.videoHeight*W/vw),c=$('off');
-    c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});
-    x.drawImage(v,0,0,W,H);
-    const res=analyze(x.getImageData(0,0,W,H).data,W,H);
-    const ov=$('ov');ov.width=W;ov.height=H;draw(res,ov.getContext('2d'),W,H);
-    if(res.ans){
-      const k=res.ans.join('')+res.no;same=k===last?same+1:1;last=k;
-      msg('Okunuyor… sabit tut ('+same+'/3)');
-      if(same>=3&&res.ans.length==NQ){stop();msg('');done(res,mode);return}
-    }else{same=0;last='';msg('Cevap alanı aranıyor… ('+res.B.length+' daire)')}
+function dongu() {
+  if (!vid.videoWidth) return;
+  const r = bul(vid, vid.videoWidth, vid.videoHeight);
+  oc.clearRect(0, 0, ov.width, ov.height);
+  if (!r) { kararli = 0; son = null; $('durum').textContent = 'Çerçeve aranıyor… kâğıdı dik ve düz tut.'; return; }
+  oc.strokeStyle = '#2ecc71'; oc.lineWidth = 4; oc.beginPath();
+  r.q.forEach((p, i) => i ? oc.lineTo(p[0], p[1]) : oc.moveTo(p[0], p[1])); oc.closePath(); oc.stroke();
+  if (son && r.q.every((p, i) => Math.hypot(p[0] - son[i][0], p[1] - son[i][1]) < 8)) kararli++; else kararli = 0;
+  son = r.q;
+  $('durum').textContent = 'Çerçeve bulundu, sabit tut… ' + Math.min(kararli, 4) + '/4';
+  if (kararli >= 4) {
+    clearInterval(timer);
+    const f = document.createElement('canvas'); f.width = vid.videoWidth; f.height = vid.videoHeight;
+    f.getContext('2d').drawImage(vid, 0, 0);
+    const pts = r.q.map(p => [p[0] / r.s, p[1] / r.s]);
+    durdur(); islem(f, pts);
   }
-  setTimeout(loop,400);
 }
-async function startCam(m){
-  mode=m;$('res').hidden=true;last='';same=0;
-  try{
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920}},audio:false});
-    const v=$('v');v.srcObject=stream;await v.play();$('live').hidden=false;msg('Cevap alanını kadraja al');loop();
-  }catch(e){stream=null;msg('Kamera açılamadı. Fotoğraf seçme düğmesini kullan.')}
+
+function durdur() {
+  if (stream) stream.getTracks().forEach(t => t.stop()); stream = null;
+  clearInterval(timer); $('cam').hidden = true; $('yeni').hidden = false; $('ac').hidden = true;
 }
-$('cam').onclick=()=>startCam('student');
-$('camK').onclick=()=>startCam('key');
-async function fromFile(file,m){
-  if(!file)return;
-  $('res').hidden=true;msg('Okunuyor…');
-  const bm=await createImageBitmap(file),s=Math.min(1,2600/Math.max(bm.width,bm.height));
-  const W=Math.round(bm.width*s),H=Math.round(bm.height*s),c=$('off');
-  c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});
-  x.drawImage(bm,0,0,W,H);
-  const res=analyze(x.getImageData(0,0,W,H).data,W,H);
-  if(res.ans){msg('');done(res,m)}
-  else msg('Cevap alanı bulunamadı. Daha yakından, düz ve aydınlık çek.');
+$('yeni').onclick = () => { $('yeni').hidden = true; $('ac').hidden = false; $('ac').click(); };
+
+/* fotoğraf yükleme (aynı otomatik algılama) */
+$('dosya').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const im = new Image();
+  im.onload = () => {
+    const r = bul(im, im.width, im.height);
+    if (!r) { $('durum').textContent = 'Fotoğrafta çerçeve bulunamadı. Daha net ve düz çek.'; return; }
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+    c.getContext('2d').drawImage(im, 0, 0);
+    islem(c, r.q.map(p => [p[0] / r.s, p[1] / r.s]));
+  };
+  im.src = URL.createObjectURL(f);
+};
+
+/* ---------- perspektif düzeltme ---------- */
+function coz(A, b) {
+  const n = b.length;
+  for (let i = 0; i < n; i++) {
+    let m = i;
+    for (let k = i + 1; k < n; k++) if (Math.abs(A[k][i]) > Math.abs(A[m][i])) m = k;
+    [A[i], A[m]] = [A[m], A[i]]; [b[i], b[m]] = [b[m], b[i]];
+    for (let k = i + 1; k < n; k++) { const f = A[k][i] / A[i][i];
+      for (let j = i; j < n; j++) A[k][j] -= f * A[i][j]; b[k] -= f * b[i]; }
+  }
+  const x = new Array(n).fill(0);
+  for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let j = i + 1; j < n; j++) s -= A[i][j] * x[j]; x[i] = s / A[i][i]; }
+  return x;
 }
-$('f').onchange=e=>fromFile(e.target.files[0],'student');
-$('fk').onchange=e=>fromFile(e.target.files[0],'key');
+
+function islem(src, pts) {
+  const dst = [[0, 0], [W, 0], [W, H], [0, H]], A = [], b = [];
+  for (let i = 0; i < 4; i++) { const [x, y] = dst[i], [u, v] = pts[i];
+    A.push([x, y, 1, 0, 0, 0, -x*u, -y*u]); b.push(u);
+    A.push([0, 0, 0, x, y, 1, -x*v, -y*v]); b.push(v); }
+  const h = coz(A, b);
+  const sd = src.getContext('2d').getImageData(0, 0, src.width, src.height).data;
+  const out = dc.createImageData(W, H); gray = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const d = h[6]*x + h[7]*y + 1;
+    const u = Math.round((h[0]*x + h[1]*y + h[2]) / d), v = Math.round((h[3]*x + h[4]*y + h[5]) / d);
+    const o = y * W + x;
+    if (u >= 0 && v >= 0 && u < src.width && v < src.height) {
+      const s = (v * src.width + u) * 4; gray[o] = 0.299*sd[s] + 0.587*sd[s+1] + 0.114*sd[s+2];
+    } else gray[o] = 255;
+    out.data[o*4] = out.data[o*4+1] = out.data[o*4+2] = gray[o]; out.data[o*4+3] = 255;
+  }
+  baz = out; $('sonuc').hidden = false; $('durum').textContent = 'Okundu.';
+  oku(); $('sonuc').scrollIntoView({ behavior: 'smooth' });
+}
+
+/* ---------- baloncuk okuma ---------- */
+function oku() {
+  if (!gray) return;
+  const dx = +$('dx').value, dy = +$('dy').value, r = +$('rr').value, th = +$('th').value;
+  dc.putImageData(baz, 0, 0);
+  const ham = [];
+  for (let q = 0; q < 20; q++) {
+    const col = Math.floor(q / 5), row = q % 5, a = [];
+    for (let o = 0; o < 5; o++) {
+      const x = (AX[col] + o * STEP) * W + dx, y = RY[row] * H + dy, ri = r * 0.65;
+      let s = 0, n = 0;
+      for (let j = -ri; j <= ri; j++) for (let i = -ri; i <= ri; i++) {
+        if (i*i + j*j > ri*ri) continue;
+        const px = Math.round(x + i), py = Math.round(y + j);
+        if (px < 0 || py < 0 || px >= W || py >= H) continue;
+        s += gray[py*W + px]; n++;
+      }
+      a.push({ x, y, m: n ? s / n : 255 });
+    }
+    ham.push(a);
+  }
+  const hep = ham.flat().map(z => z.m).sort((a, b) => a - b);
+  const yar = hep.slice(Math.floor(hep.length / 2));
+  const kag = yar.reduce((a, b) => a + b, 0) / yar.length;
+  const key = $('anahtar').value.toUpperCase().replace(/[^A-E]/g, '');
+  let dogru = 0, yanlis = 0, bos = 0, h = '<tr><th>#</th><th>Cevap</th><th>Anahtar</th><th></th></tr>';
+  ham.forEach((a, q) => {
+    a.forEach(z => z.s = kag - z.m);
+    const sec = a.map((z, i) => i).filter(i => a[i].s > th).sort((i, j) => a[j].s - a[i].s);
+    let cev = '–', not = 'boş';
+    if (sec.length === 1) { cev = 'ABCDE'[sec[0]]; not = ''; }
+    else if (sec.length > 1) { cev = 'ABCDE'[sec[0]]; not = a[sec[0]].s > a[sec[1]].s * 1.8 ? '' : 'çift'; }
+    a.forEach((z, i) => { dc.beginPath(); dc.arc(z.x, z.y, r, 0, 7); dc.lineWidth = 2;
+      dc.strokeStyle = sec.includes(i) ? '#e53935' : '#2ecc71'; dc.stroke(); });
+    const k = key[q]; let d = '';
+    if (k) { if (not === '' && cev === k) { d = 'ok'; dogru++; } else if (not === 'boş') { d = 'bos'; bos++; } else { d = 'bad'; yanlis++; } }
+    h += '<tr><td>' + (q+1) + '</td><td>' + cev + (not ? ' <small>(' + not + ')</small>' : '') + '</td><td>' + (k || '') +
+      '</td><td class="' + (d === 'ok' ? 'ok' : d === 'bad' ? 'bad' : '') + '">' + (d === 'ok' ? '✓' : d === 'bad' ? '✗' : d === 'bos' ? 'boş' : '') + '</td></tr>';
+  });
+  $('tab').innerHTML = h;
+  $('skor').textContent = key.length ? 'Doğru: ' + dogru + ' · Yanlış: ' + yanlis + ' · Boş: ' + bos : 'Puan için cevap anahtarı gir.';
+}
+['dx', 'dy', 'rr', 'th'].forEach(id => $(id).oninput = oku);
+$('anahtar').oninput = oku;
 </script>
 </body>
 </html>
