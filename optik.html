@@ -51,6 +51,7 @@ td,th{border-bottom:1px solid var(--bd);padding:5px 8px;text-align:center}
 <div class="card">
   <b>Cevap anahtarı</b> <span class="m">(20 harf)</span>
   <input type="text" id="anahtar" maxlength="20" placeholder="ABCDABCDABCDABCDABCD">
+  <div class="row" style="margin-top:8px"><button class="g" id="anahtarTara">100’lük kâğıttan anahtarı tara</button></div>
 </div>
 
 <div class="card" id="sonuc" hidden>
@@ -71,7 +72,7 @@ const RY = [0.142, 0.209, 0.281, 0.353, 0.419];
 const $ = id => document.getElementById(id);
 const vid = $('vid'), ov = $('ov'), oc = ov.getContext('2d');
 const duz = $('duz'), dc = duz.getContext('2d');
-let stream = null, timer = null, son = null, kararli = 0, gray = null, baz = null;
+let stream = null, timer = null, son = null, kararli = 0, gray = null, baz = null, mod = false, okunan = '';
 
 /* ---------- çerçeve bulma (saf JS) ---------- */
 function bul(el, sw, sh) {
@@ -208,7 +209,16 @@ function islem(src, pts) {
     out.data[o*4] = out.data[o*4+1] = out.data[o*4+2] = gray[o]; out.data[o*4+3] = 255;
   }
   baz = out; $('sonuc').hidden = false; $('durum').textContent = 'Okundu.';
-  oku(); $('sonuc').scrollIntoView({ behavior: 'smooth' });
+  oku();
+  if (mod) {
+    if (okunan.length === 20 && !okunan.includes('?')) {
+      $('anahtar').value = okunan; mod = false; oku();
+      $('durum').textContent = 'Cevap anahtarı alındı: ' + okunan + '. Şimdi öğrenci kâğıtlarını tarayabilirsin.';
+    } else {
+      $('durum').textContent = 'Anahtar kâğıdında boş/çift işaret var (' + okunan + '). Tekrar tara.';
+    }
+  }
+  $('sonuc').scrollIntoView({ behavior: 'smooth' });
 }
 
 /* ---------- baloncuk okuma ---------- */
@@ -236,7 +246,7 @@ function oku() {
   const yar = hep.slice(Math.floor(hep.length / 2));
   const kag = yar.reduce((a, b) => a + b, 0) / yar.length;
   const key = $('anahtar').value.toUpperCase().replace(/[^A-E]/g, '');
-  let dogru = 0, yanlis = 0, bos = 0, h = '<tr><th>#</th><th>Cevap</th><th>Anahtar</th><th></th></tr>';
+  let okn = '', dogru = 0, yanlis = 0, bos = 0, h = '<tr><th>#</th><th>Cevap</th><th>Anahtar</th><th></th></tr>';
   ham.forEach((a, q) => {
     a.forEach(z => z.s = kag - z.m);
     const sec = a.map((z, i) => i).filter(i => a[i].s > th).sort((i, j) => a[j].s - a[i].s);
@@ -245,16 +255,22 @@ function oku() {
     else if (sec.length > 1) { cev = 'ABCDE'[sec[0]]; not = a[sec[0]].s > a[sec[1]].s * 1.8 ? '' : 'çift'; }
     a.forEach((z, i) => { dc.beginPath(); dc.arc(z.x, z.y, r, 0, 7); dc.lineWidth = 2;
       dc.strokeStyle = sec.includes(i) ? '#e53935' : '#2ecc71'; dc.stroke(); });
+    okn += not === '' ? cev : '?';
     const k = key[q]; let d = '';
     if (k) { if (not === '' && cev === k) { d = 'ok'; dogru++; } else if (not === 'boş') { d = 'bos'; bos++; } else { d = 'bad'; yanlis++; } }
     h += '<tr><td>' + (q+1) + '</td><td>' + cev + (not ? ' <small>(' + not + ')</small>' : '') + '</td><td>' + (k || '') +
       '</td><td class="' + (d === 'ok' ? 'ok' : d === 'bad' ? 'bad' : '') + '">' + (d === 'ok' ? '✓' : d === 'bad' ? '✗' : d === 'bos' ? 'boş' : '') + '</td></tr>';
   });
-  $('tab').innerHTML = h;
+  okunan = okn; $('tab').innerHTML = h;
   $('skor').textContent = key.length ? 'Doğru: ' + dogru + ' · Yanlış: ' + yanlis + ' · Boş: ' + bos : 'Puan için cevap anahtarı gir.';
 }
 ['dx', 'dy', 'rr', 'th'].forEach(id => $(id).oninput = oku);
 $('anahtar').oninput = oku;
+$('anahtarTara').onclick = () => {
+  mod = true;
+  $('durum').textContent = '100’lük anahtar kâğıdını kameraya göster…';
+  if (!stream) ($('ac').hidden ? $('yeni') : $('ac')).click();
+};
 </script>
 </body>
 </html>
