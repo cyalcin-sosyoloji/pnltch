@@ -95,6 +95,7 @@ select,input[type=text]{padding:9px;border:1px solid var(--bd);border-radius:10p
  <div class="rw"><div class="fld">Çözünürlük<select id="res"><option value="1000">Çok küçük (1000 px)</option><option value="1240">Küçük (1240 px)</option><option value="1654" selected>Net (1654 px)</option><option value="2000">Çok net (2000 px)</option></select></div>
  <div class="fld">Leke temizleme<input id="sens" type="range" min="4" max="30" value="12"></div></div>
  <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fix" checked> Kenar bul ve perspektifi düzelt</label>
+ <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="dw" checked> Satırları düzleştir (eğri sayfa)</label>
  <div class="fld">Kenar payı: <span id="padv">0</span> cm (A4'e göre; yazı kenara değiyorsa artırın)<input id="pad" type="range" min="-1" max="3" step="0.25" value="0"></div>
  <div class="fld">Görünüm<select id="mode"><option value="l" selected>Hafif (4 ton, küçük dosya)</option><option value="g">Okunaklı (16 ton, daha büyük)</option><option value="b">Siyah-beyaz (en küçük dosya)</option></select></div>
  <div class="fld">Dosya adı<input id="fn" type="text" value="tarama"></div>
@@ -178,6 +179,94 @@ function detect(c,deep){
     if(score>bs){bs=score;bestQ=Q}
   });
   return bestQ}
+function dewarp(g,W,H,dbg){
+  var k=Math.max(1,Math.round(W/900)),w=Math.floor(W/k),h=Math.floor(H/k),n=w*h,i,x,y,a;
+  if(k===1)a=g;else{a=new Uint8Array(n);var kk=k*k;
+    for(y=0;y<h;y++)for(x=0;x<w;x++){var s=0;for(var dy=0;dy<k;dy++){var o=(y*k+dy)*W+x*k;for(var dx=0;dx<k;dx++)s+=g[o+dx]}a[y*w+x]=s/kk}}
+  // --- koyu (yazı) maskesi: yerel ortalamanın altı
+  var S=w+1,I=new Uint32Array(S*(h+1));
+  for(y=0;y<h;y++){var rs=0;for(x=0;x<w;x++){rs+=a[y*w+x];I[(y+1)*S+x+1]=I[y*S+x+1]+rs}}
+  var R=Math.max(8,(w/25)|0),M=new Uint8Array(n),mg=Math.round(w*.03);
+  for(y=mg;y<h-mg;y++){var y0=Math.max(0,y-R),y1=Math.min(h,y+R+1);
+    for(x=mg;x<w-mg;x++){var x0=Math.max(0,x-R),x1=Math.min(w,x+R+1),
+      m=(I[y1*S+x1]-I[y0*S+x1]-I[y1*S+x0]+I[y0*S+x0])/((x1-x0)*(y1-y0));
+      if(a[y*w+x]<m*.82)M[y*w+x]=1}}
+  // --- uzun yatay koyu çizgiler (altı çizili) yazı değildir: sil
+  var Lr=Math.max(14,Math.round(w*.022));
+  for(y=0;y<h;y++){var st=-1;for(x=0;x<=w;x++){var on=x<w&&M[y*w+x];
+    if(on){if(st<0)st=x}else if(st>=0){if(x-st>=Lr)for(var q=st;q<x;q++)M[y*w+q]=0;st=-1}}}
+  // --- aynı satırdaki kısa boşlukları doldur (harf/kelime -> satır)
+  var G=Math.round(w*.04);
+  for(y=0;y<h;y++){var last=-1e9;for(x=0;x<w;x++){if(M[y*w+x]){if(x-last>1&&x-last-1<=G&&last>=0)for(var q2=last+1;q2<x;q2++)M[y*w+q2]=1;last=x}}}
+  // --- bloklar
+  var lab=new Int32Array(n),stk=new Int32Array(n),B=[null],id=0;
+  for(i=0;i<n;i++){if(!M[i]||lab[i])continue;id++;var sp=0,bx0=w,bx1=0,by0=h,by1=0,c=0;stk[sp++]=i;lab[i]=id;
+    while(sp){var p=stk[--sp],px=p%w,py=(p-px)/w;c++;
+      if(px<bx0)bx0=px;if(px>bx1)bx1=px;if(py<by0)by0=py;if(py>by1)by1=py;
+      if(px>0&&M[p-1]&&!lab[p-1]){lab[p-1]=id;stk[sp++]=p-1}
+      if(px<w-1&&M[p+1]&&!lab[p+1]){lab[p+1]=id;stk[sp++]=p+1}
+      if(py>0&&M[p-w]&&!lab[p-w]){lab[p-w]=id;stk[sp++]=p-w}
+      if(py<h-1&&M[p+w]&&!lab[p+w]){lab[p+w]=id;stk[sp++]=p+w}}
+    B.push({x0:bx0,x1:bx1,y0:by0,y1:by1,c:c})}
+  var cand=[],hs=[];
+  for(i=1;i<B.length;i++){var b=B[i];if(b.x1-b.x0>=.35*w&&b.c>0){cand.push(i);hs.push(b.y1-b.y0)}}
+  if(cand.length<5)return null;
+  var hm=hs.slice().sort(function(p,q){return p-q})[hs.length>>1],keep=[];
+  cand.forEach(function(ci){var b=B[ci];if(b.y1-b.y0<=Math.max(2.2*hm,hm+30)){b.sum=new Float32Array(w);b.cnt=new Uint16Array(w);keep.push(ci)}});
+  if(keep.length<5)return null;
+  for(y=0;y<h;y++)for(x=0;x<w;x++){var l=lab[y*w+x];if(l&&B[l].sum){B[l].sum[x]+=y;B[l].cnt[x]++}}
+  // --- örnekler
+  var tr=[],XS=[],YS=[],TI=[];
+  keep.forEach(function(ci){var b=B[ci],ti=tr.length,sm=0,sc=0;
+    for(x=b.x0;x<=b.x1;x+=6){if(b.cnt[x]>=2){var yc=b.sum[x]/b.cnt[x];XS.push(x);YS.push(yc);TI.push(ti);sm+=yc;sc++}}
+    if(sc>=8)tr.push({t:sm/sc,ok:1,n:sc});else{while(TI.length&&TI[TI.length-1]===ti){TI.pop();XS.pop();YS.pop()}}});
+  if(tr.length<5)return null;
+  if(dbg){var sq=0,sn=0;tr.forEach(function(t,j){var m0=0,c0=0;for(var q=0;q<XS.length;q++)if(TI[q]===j){m0+=YS[q];c0++}m0/=c0;for(q=0;q<XS.length;q++)if(TI[q]===j){sq+=(YS[q]-m0)*(YS[q]-m0);sn++}});dbg.rms=Math.sqrt(sq/sn)}
+  var N=XS.length,cx=w/2,cy=h/2,KA=4,KB=3,K=KA*KB,Wt=new Float32Array(N).fill(1),th=new Float64Array(K);
+  function phi(xx,yy,o){var xn=(xx-cx)/(w/2),yn=(yy-cy)/(h/2),pa=1,j=0;
+    for(var aa=1;aa<=KA;aa++){pa*=xn;var pb=1;for(var bb=0;bb<KB;bb++){o[j++]=pa*pb;pb*=yn}}}
+  var ph=new Float64Array(K);
+  function D(xx,yy){phi(xx,yy,ph);var s=0;for(var j=0;j<K;j++)s+=th[j]*ph[j];return s}
+  function solve(){
+    var A=new Float64Array(K*K),bv=new Float64Array(K),j,l;
+    for(i=0;i<N;i++){var t=tr[TI[i]];if(!t.ok||!Wt[i])continue;phi(XS[i],t.t,ph);var r=YS[i]-t.t,wi=Wt[i];
+      for(j=0;j<K;j++){bv[j]+=wi*ph[j]*r;for(l=0;l<K;l++)A[j*K+l]+=wi*ph[j]*ph[l]}}
+    for(j=0;j<K;j++)A[j*K+j]+=1e-3*(1+A[j*K+j]);
+    for(j=0;j<K;j++){var pv=j;for(l=j+1;l<K;l++)if(Math.abs(A[l*K+j])>Math.abs(A[pv*K+j]))pv=l;
+      if(pv!==j){for(l=0;l<K;l++){var tt=A[j*K+l];A[j*K+l]=A[pv*K+l];A[pv*K+l]=tt}var tb=bv[j];bv[j]=bv[pv];bv[pv]=tb}
+      var d0=A[j*K+j]||1e-12;
+      for(l=j+1;l<K;l++){var f=A[l*K+j]/d0;if(!f)continue;for(var m2=j;m2<K;m2++)A[l*K+m2]-=f*A[j*K+m2];bv[l]-=f*bv[j]}}
+    for(j=K-1;j>=0;j--){var s2=bv[j];for(l=j+1;l<K;l++)s2-=A[j*K+l]*th[l];th[j]=s2/(A[j*K+j]||1e-12)}}
+  var it,res=new Float32Array(N);
+  for(it=0;it<8;it++){
+    solve();
+    var sa=0,ns=0;
+    for(i=0;i<N;i++){var t2=tr[TI[i]];res[i]=YS[i]-t2.t-D(XS[i],t2.t);if(t2.ok){sa+=Math.abs(res[i]);ns++}}
+    var cs=Math.max(1,1.5*sa/Math.max(1,ns));
+    for(i=0;i<N;i++){var e=res[i]/cs;Wt[i]=1/(1+e*e)}
+    // hedefleri güncelle: t = ağırlıklı ort(y - D)
+    var ts=new Float64Array(tr.length),tw=new Float64Array(tr.length);
+    for(i=0;i<N;i++){var t3=tr[TI[i]];ts[TI[i]]+=Wt[i]*(YS[i]-D(XS[i],t3.t));tw[TI[i]]+=Wt[i]}
+    tr.forEach(function(t,j){if(tw[j]>0)t.t=ts[j]/tw[j]});
+    if(it===3||it===5){ // kötü satırları ele
+      var meds=tr.map(function(t,j){var v=[];for(i=0;i<N;i++)if(TI[i]===j)v.push(Math.abs(res[i]));v.sort(function(p,q){return p-q});return v.length?v[v.length>>1]:99});
+      var sm=meds.slice().sort(function(p,q){return p-q}),mm=sm[sm.length>>1];
+      tr.forEach(function(t,j){t.ok=meds[j]<=Math.max(1.5,2.5*mm)?1:0})}}
+  var live=tr.filter(function(t){return t.ok});if(live.length<5)return null;
+  var xmin=1e9,xmax=-1e9,tmin=1e9,tmax=-1e9;
+  for(i=0;i<N;i++){var t4=tr[TI[i]];if(!t4.ok)continue;if(XS[i]<xmin)xmin=XS[i];if(XS[i]>xmax)xmax=XS[i];if(t4.t<tmin)tmin=t4.t;if(t4.t>tmax)tmax=t4.t}
+  var gs=8,gw=Math.ceil(w/gs)+1,gh=Math.ceil(h/gs)+1,DG=new Float32Array(gw*gh),dmax=0,gx,gy;
+  for(gy=0;gy<gh;gy++)for(gx=0;gx<gw;gx++){var xx=Math.min(xmax,Math.max(xmin,gx*gs)),yy=Math.min(tmax,Math.max(tmin,gy*gs)),dv=D(xx,yy);
+    DG[gy*gw+gx]=dv;if(Math.abs(dv)>dmax)dmax=Math.abs(dv)}
+  if(dbg){dbg.dmax=dmax;dbg.tracks=tr.length;dbg.live=live.length;dbg.k=k}
+  if(dmax<1.2||dmax>.06*h)return null;
+  var out=new Uint8Array(W*H),ks=1/(gs*k);
+  for(var Y=0;Y<H;Y++){var fy=Y*ks,gy0=Math.min(gh-2,fy|0),wy=fy-gy0;
+    for(var X=0;X<W;X++){var fx=X*ks,gx0=Math.min(gw-2,fx|0),wx=fx-gx0,o2=gy0*gw+gx0,
+      d=((DG[o2]*(1-wx)+DG[o2+1]*wx)*(1-wy)+(DG[o2+gw]*(1-wx)+DG[o2+gw+1]*wx)*wy)*k,
+      sy=Y+d;if(sy<0)sy=0;else if(sy>H-1.001)sy=H-1.001;
+      var iy=sy|0,f2=sy-iy,q3=iy*W+X;out[Y*W+X]=g[q3]*(1-f2)+g[q3+W]*f2}}
+  return out}
 async function binarize(p,W,sens,raw){
   if(p.flat){var fg=await flatGray(p.flat,W);return thr(fg.g,fg.w,fg.h,sens)}
   var src=await orient(p,Math.min(3000,W*3)),sw=src.width,sh=src.height,Q=FULL;
@@ -207,6 +296,7 @@ async function binarize(p,W,sens,raw){
       sx=Math.min(sw-1.01,Math.max(0,(HA*u+HB*v+X0)/ww-.5)),sy=Math.min(sh-1.01,Math.max(0,(HD*u+HE*v+Y0)/ww-.5)),
       ix=sx|0,iy=sy|0,fx=sx-ix,fy=sy-iy,o=iy*sw+ix;
       g[yy*W+xo]=(gs[o]*(1-fx)+gs[o+1]*fx)*(1-fy)+(gs[o+sw]*(1-fx)+gs[o+sw+1]*fx)*fy;}}
+  if(W>=600&&$('dw').checked){try{var dg=dewarp(g,W,H);if(dg)g=dg}catch(e){}}
   if(raw)return{g:g,w:W,h:H};
   return thr(g,W,H,sens)}
 function thr(g,W,H,sens){var N=W*H;
@@ -549,11 +639,50 @@ function bookFind(d,w,h){
          dbg:{peak:peak,bxc:bxc,bt:bt,bs:bs}}
 }
 
+function seamRefine(d,w,h,r){
+  var n=w*h,g=new Uint8Array(n),i;
+  for(i=0;i<n;i++)g[i]=(d[i*4]*77+d[i*4+1]*151+d[i*4+2]*28)>>8;
+  function lerp(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
+  var out={L:r.L.map(function(p){return p.slice()}),R:r.R.map(function(p){return p.slice()})},info={};
+  ['L','R'].forEach(function(sd){
+    var Q=r[sd],L=sd==='L',ot=L?Q[0]:Q[1],ob=L?Q[3]:Q[2],it=L?Q[1]:Q[0],ib=L?Q[2]:Q[3],
+        xo=(ot[0]+ob[0])/2*w,xi=(it[0]+ib[0])/2*w,pw=Math.abs(xi-xo);
+    if(pw<w*.15)return;
+    var zl=Math.round(pw*.36),za=L?Math.round(xo):Math.round(xo)-zl,zb=L?za+zl:Math.round(xo);
+    za=Math.max(3,za);zb=Math.min(w-4,zb);if(zb-za<30)return;
+    var ya=Math.round(Math.min(ot[1],ob[1])*h+(Math.abs(ob[1]-ot[1])*h)*.15),yb=Math.round(Math.max(ot[1],ob[1])*h-(Math.abs(ob[1]-ot[1])*h)*.15),
+        NS=32,sh=Math.max(2,Math.floor((yb-ya)/NS)),zw=zb-za,E=new Float32Array(zw),col=[];
+    if(yb-ya<NS*2)return;
+    for(var x=za;x<zb;x++){col.length=0;
+      for(var s=0;s<NS;s++){var sm=0,y0=ya+s*sh;
+        for(var y=y0;y<y0+sh;y++){var o=y*w+x;sm+=Math.abs(g[o]-(g[o-2]+g[o-1]+g[o]+g[o+1]+g[o+2])/5)}
+        col.push(sm/sh)}
+      col.sort(function(a,b){return a-b});E[x-za]=col[NS>>2]}
+    // yazı/kenar sütunlarını (E>2.5) dışla; geçerli sütunlar üzerinde ayrım noktası ara
+    var cs=new Float64Array(zw+1),cc=new Int32Array(zw+1);
+    var srt=Array.prototype.slice.call(E).sort(function(a,b){return a-b}),thr=Math.max(1.2,2.2*srt[zw>>1]),bad=new Uint8Array(zw),j;
+    for(i=0;i<zw;i++)if(E[i]>thr)for(j=Math.max(0,i-6);j<=Math.min(zw-1,i+6);j++)bad[j]=1;
+    for(i=0;i<zw;i++){var ok=!bad[i];cs[i+1]=cs[i]+(ok?E[i]:0);cc[i+1]=cc[i]+(ok?1:0)}
+    var best=-1,bs=0,mn=Math.round(zw*.08);
+    for(var sp=mn;sp<=zw-mn;sp++){
+      var c1=cc[sp],c2=cc[zw]-cc[sp];if(c1<zw*.1||c2<zw*.1)continue;
+      var m1=cs[sp]/c1,m2=(cs[zw]-cs[sp])/c2,inM=L?m2:m1,outM=L?m1:m2;
+      if(outM<inM*1.25||outM-inM<.08*(1+inM))continue;
+      var sc=(outM-inM)*Math.sqrt(Math.min(c1,c2));
+      if(sc>bs){bs=sc;best=sp}}
+    if(best<0)return;
+    var xs=za+best,dl=Math.abs(xi-xo)>0?(Math.abs(xs-xo)/pw):0;
+    info[sd]={seam:xs/w,t:dl};
+    var q=out[sd];
+    if(L){q[0]=lerp(Q[0],Q[1],dl);q[3]=lerp(Q[3],Q[2],dl)}else{q[1]=lerp(Q[1],Q[0],dl);q[2]=lerp(Q[2],Q[3],dl)}
+  });
+  out.seam=info;return out}
 function inset(q,f){var cx=(q[0][0]+q[1][0]+q[2][0]+q[3][0])/4,cy=(q[0][1]+q[1][1]+q[2][1]+q[3][1])/4;
   return q.map(function(p){return[p[0]+(cx-p[0])*f,p[1]+(cy-p[1])*f]})}
 async function bookAuto(blob,quad,hint,vr){
   busy=true;var me={blob:blob,rot:0},r=null;
   try{var cv=await orient(me,480);r=bookFind(cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height)}catch(e){}
+  if(r){try{var c2=await orient(me,1200),rr=seamRefine(c2.getContext('2d').getImageData(0,0,c2.width,c2.height).data,c2.width,c2.height,r);if(rr)r=rr}catch(e){}}
   if(!r)r=(lastBF&&hint)?lastBF:{L:[[.03,.03],[.5,.03],[.5,.97],[.03,.97]],R:[[.5,.03],[.97,.03],[.97,.97],[.5,.97]]};
   var g=uid();
   [r.L,r.R].forEach(function(q){add(blob,inset(cp(q),.012));pages[pages.length-1].grp=g});
@@ -664,7 +793,7 @@ $('eOk').onclick=function(){var p=pages[ei];if(em===1){p.quad=eq;p.manual=true;f
 $('done').onclick=function(){$('sh').classList.add('on')};
 $('shX').onclick=function(){$('sh').classList.remove('on')};
 var tm;$('sens').oninput=function(){clearTimeout(tm);tm=setTimeout(function(){pages.forEach(thumb)},300)};
-$('fix').onchange=reflat;
+$('fix').onchange=reflat;$('dw').onchange=reflat;
 $('pad').oninput=function(){$('padv').textContent=this.value;clearTimeout(tm);tm=setTimeout(reflat,300)};
 function setSt(t){$('st').textContent=t}
 async function deflate(u8){return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer())}
