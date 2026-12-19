@@ -75,6 +75,16 @@ select,input[type=text]{padding:9px;border:1px solid var(--bd);border-radius:10p
 .zc button#r1{font-size:13px}
 #rh{position:absolute;left:10px;bottom:14px;color:#fff;background:#000a;border-radius:12px;padding:4px 10px;font-size:12px;pointer-events:none}
 #rv footer .rw{padding:0}#rv .bt{height:52px;font-size:15px}
+@media (orientation:landscape) and (max-height:560px){
+body{display:grid;grid-template-columns:minmax(0,1fr) 196px;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh}
+header{grid-column:2;grid-row:1;padding:0 4px 0 10px}header b{font-size:12px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#grid{grid-column:2;grid-row:2;flex-wrap:wrap;overflow-x:hidden;overflow-y:auto;align-content:flex-start;min-height:0;padding:0 8px 6px}
+#grid .t{height:84px}
+.camwrap{grid-column:1;grid-row:1/4;width:100%;height:100%;max-height:none;aspect-ratio:auto!important;margin:0}
+footer{grid-column:2;grid-row:3;padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px))}
+.act{grid-template-columns:1fr;justify-items:center;gap:8px}
+.pri.pdfb{justify-self:stretch;width:100%}
+}
 </style>
 </head>
 <body>
@@ -258,8 +268,10 @@ function dewarp(g,W,H,dbg){
   var gs=8,gw=Math.ceil(w/gs)+1,gh=Math.ceil(h/gs)+1,DG=new Float32Array(gw*gh),dmax=0,gx,gy;
   for(gy=0;gy<gh;gy++)for(gx=0;gx<gw;gx++){var xx=Math.min(xmax,Math.max(xmin,gx*gs)),yy=Math.min(tmax,Math.max(tmin,gy*gs)),dv=D(xx,yy);
     DG[gy*gw+gx]=dv;if(Math.abs(dv)>dmax)dmax=Math.abs(dv)}
-  if(dbg){dbg.dmax=dmax;dbg.tracks=tr.length;dbg.live=live.length;dbg.k=k}
-  if(dmax<1.2||dmax>.06*h)return null;
+  var ar=[];for(i=0;i<N;i++)if(tr[TI[i]].ok)ar.push(Math.abs(res[i]));ar.sort(function(p,q){return p-q});
+  var mres=ar.length?ar[ar.length>>1]:99;
+  if(dbg){dbg.mres=mres;dbg.dmax=dmax;dbg.tracks=tr.length;dbg.live=live.length;dbg.k=k}
+  if(dmax<1.2||dmax>.045*h||mres>2.2)return null;
   var out=new Uint8Array(W*H),ks=1/(gs*k);
   for(var Y=0;Y<H;Y++){var fy=Y*ks,gy0=Math.min(gh-2,fy|0),wy=fy-gy0;
     for(var X=0;X<W;X++){var fx=X*ks,gx0=Math.min(gw-2,fx|0),wx=fx-gx0,o2=gy0*gw+gx0,
@@ -616,14 +628,34 @@ function bookFind(d,w,h){
   var c3=new Float32Array(n);
   for(y=0;y<h;y++)for(x=1;x<w-1;x++)c3[y*w+x]=(g[y*w+x-1]+g[y*w+x]+g[y*w+x+1])/3;
   var ya=by0+Math.round((by1-by0)*.15),yb=by1-Math.round((by1-by0)*.12),ym=(ya+yb)/2,
-      cxm=(bx0+bx1)/2,ys=Math.max(1,Math.round(2*k0)),rg=Math.round((bx1-bx0)*.15),bs=-1e9,bxc=cxm,bt=0,vals=[];
-  for(var xc=Math.round(cxm-rg);xc<=cxm+rg;xc++)for(var an=-.25;an<=.2501;an+=.01){
-    vals.length=0;var tn=Math.tan(an);
-    for(y=ya;y<yb;y+=ys){var xx=Math.round(xc+(y-ym)*tn);if(xx<=rr||xx>=w-rr-1)continue;
-      var k=y*w+xx;vals.push((c3[k-rr]+c3[k+rr])/2-c3[k])}
-    if(vals.length<15)continue;vals.sort(function(a,b){return a-b});
-    var sc=vals[Math.floor(vals.length*.3)];
-    if(sc>bs){bs=sc;bxc=xc;bt=tn}}
+      cxm=(bx0+bx1)/2,bww=bx1-bx0,ys=Math.max(1,Math.round(2*k0)),vals=[];
+  function ridge(xlo,xhi,amax){
+    var bs=-1e9,bxc=(xlo+xhi)/2,bt=0,xc,an,tn,k,xx;
+    for(xc=Math.round(xlo);xc<=xhi;xc++)for(an=-amax;an<=amax+.0001;an+=.01){
+      vals.length=0;tn=Math.tan(an);
+      for(y=ya;y<yb;y+=ys){xx=Math.round(xc+(y-ym)*tn);if(xx<=rr||xx>=w-rr-1)continue;
+        k=y*w+xx;vals.push((c3[k-rr]+c3[k+rr])/2-c3[k])}
+      if(vals.length<15)continue;vals.sort(function(p,q){return p-q});
+      var sc=vals[Math.floor(vals.length*.3)];
+      if(sc>bs){bs=sc;bxc=xc;bt=tn}}
+    return{x:bxc,t:bt,s:bs}}
+  var rd=ridge(cxm-bww*.15,cxm+bww*.15,.2),bxc=rd.x,bt=rd.t,bs=rd.s;
+  // metin blokları arasındaki boşluk: cilt çizgisi bu boşluğun içinde olmalı
+  var inkT=peak*.72,wl=Math.round(cxm-bww*.3),wr=Math.round(cxm+bww*.3),nrow=yb-ya,fr=[],gx;
+  for(x=Math.max(2,wl);x<Math.min(w-2,wr);x++){var ci=0;
+    for(y=ya;y<yb;y++)if(g[y*w+x]<inkT)ci++;
+    fr.push(ci<=Math.max(1,.012*nrow)?1:0)}
+  var runs=[],rs=-1;
+  for(i=0;i<=fr.length;i++){if(i<fr.length&&fr[i]){if(rs<0)rs=i}else if(rs>=0){runs.push([rs+Math.max(2,wl),i-1+Math.max(2,wl)]);rs=-1}}
+  var mr=[],mgp=Math.max(2,Math.round(bww*.025));
+  runs.forEach(function(r){if(mr.length&&r[0]-mr[mr.length-1][1]-1<=mgp)mr[mr.length-1][1]=r[1];else mr.push([r[0],r[1]])});
+  runs=mr;
+  var gap=null,gd=1e9;
+  runs.forEach(function(r){var len=r[1]-r[0]+1;if(len<bww*.012||len>bww*.22)return;
+    var cc=(r[0]+r[1])/2,dd=Math.abs(cc-bxc);if(dd<gd){gd=dd;gap=r}});
+  var gapUsed=0;
+  if(gap){var mg=bww*.012;
+    if(bxc<gap[0]-mg||bxc>gap[1]+mg){bxc=(gap[0]+gap[1])/2;bt=0;gapUsed=1}}
   function ext(side){var E={a:[1e9,0,0],b:[-1e9,0,0],c:[-1e9,0,0],d:[1e9,0,0]},cnt=0;
     for(var yy=0;yy<h;yy++)for(var xx=0;xx<w;xx++){if(lab[yy*w+xx]!==best)continue;
       var s=xx-(bxc+(yy-ym)*bt);if(side<0?s>=0:s<0)continue;cnt++;
@@ -636,7 +668,7 @@ function bookFind(d,w,h){
   function N(p){return[Math.min(1,Math.max(0,(p[0]+.5)/w)),Math.min(1,Math.max(0,(p[1]+.5)/h))]}
   return{L:[N([Lh.a[1],Lh.a[2]]),N(GT),N(GB),N([Lh.d[1],Lh.d[2]])],
          R:[N(GT),N([Rh.c[1],Rh.c[2]]),N([Rh.b[1],Rh.b[2]]),N(GB)],
-         dbg:{peak:peak,bxc:bxc,bt:bt,bs:bs}}
+         dbg:{peak:peak,bxc:bxc,bt:bt,bs:bs,gap:gap,gapUsed:gapUsed}}
 }
 
 function seamRefine(d,w,h,r){
