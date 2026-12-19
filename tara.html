@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tarayıcı</title>
-<meta name="theme-color" content="#0b0b0e">
+<meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0b0b0e">
 <style>
 :root{--bg:#0d0d0f;--fg:#fff;--card:#1c1c20;--mut:#b4b4ba;--bd:#34343a;--ac:#2F6BFF;--bad:#ff7b7b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f4f4f2;--fg:#161616;--card:#fff;--mut:#5a5a60;--bd:#d6d6d1;--bad:#b3261e}}
@@ -76,7 +76,7 @@ select,input[type=text]{padding:9px;border:1px solid var(--bd);border-radius:10p
 .zc button#r1{font-size:13px}
 #rh{position:absolute;left:10px;bottom:14px;color:#fff;background:#000a;border-radius:12px;padding:4px 10px;font-size:12px;pointer-events:none}
 #rv footer .rw{padding:0}#rv .bt{height:52px;font-size:15px}
-@media (orientation:landscape) and (max-height:560px){
+@media (orientation:landscape),(min-aspect-ratio:11/10){
 body{display:grid;grid-template-columns:minmax(0,1fr) 196px;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh}
 header{grid-column:2;grid-row:1;padding:0 4px 0 10px}header b{font-size:12px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 #grid{grid-column:2;grid-row:2;flex-wrap:wrap;overflow-x:hidden;overflow-y:auto;align-content:flex-start;min-height:0;padding:0 8px 6px}
@@ -117,7 +117,7 @@ footer{border-top:0;border-radius:24px 24px 0 0;box-shadow:0 -6px 24px #0003;pad
 select,input[type=text]{border-radius:12px;padding:11px}
 input[type=range]{accent-color:var(--ac)}
 #ew{border-radius:14px}
-@media (orientation:landscape) and (max-height:560px){
+@media (orientation:landscape),(min-aspect-ratio:11/10){
 body{grid-template-columns:236px minmax(0,1fr);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 header,#grid,footer{grid-column:1}
 .camwrap{grid-column:2;grid-row:1/4;width:100%;margin:0;border-radius:0;box-shadow:none}
