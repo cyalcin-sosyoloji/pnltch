@@ -124,7 +124,7 @@ var $=function(i){return document.getElementById(i)},pages=[],stream=null,track=
 function cp(q){return JSON.parse(JSON.stringify(q))}
 
 // ---------- görüntü işleme ----------
-async function orient(p,maxSide){
+async function orientRaw(p,maxSide){
   var bmp=await createImageBitmap(p.blob,{imageOrientation:'from-image'});
   var r90=p.rot%180!==0,rw=r90?bmp.height:bmp.width,rh=r90?bmp.width:bmp.height;
   var s=Math.min(1,maxSide/Math.max(rw,rh)),w=Math.round(rw*s),h=Math.round(rh*s);
@@ -134,6 +134,13 @@ async function orient(p,maxSide){
   x.drawImage(bmp,-(r90?h:w)/2,-(r90?w:h)/2,r90?h:w,r90?w:h);bmp.close&&bmp.close();
   return c;
 }
+var OC=null;
+function oriDerive(src,maxSide){var sc=Math.min(1,maxSide/Math.max(src.width,src.height));if(sc>=1)return src;
+  var c=document.createElement('canvas');c.width=Math.round(src.width*sc);c.height=Math.round(src.height*sc);
+  var x=c.getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(src,0,0,c.width,c.height);return c}
+async function orient(p,maxSide){
+  if(!(OC&&OC.blob===p.blob&&OC.rot===p.rot))OC={blob:p.blob,rot:p.rot,canvas:await orientRaw(p,2400),gs:null};
+  return oriDerive(OC.canvas,maxSide)}
 function isFull(q){return !q||q.every(function(p,i){return Math.abs(p[0]-FULL[i][0])<.002&&Math.abs(p[1]-FULL[i][1])<.002})}
 function comp(g,w,h,th,lab,stk){
   var n=w*h,best=null;lab.fill(0);
@@ -186,8 +193,11 @@ async function binarize(p,W,sens,raw){
   function dist(a,b){return Math.hypot(a[0]-b[0],a[1]-b[1])}
   var qw=Math.max(dist(P[0],P[1]),dist(P[3],P[2])),qh=Math.max(dist(P[0],P[3]),dist(P[1],P[2]));
   W=Math.max(50,Math.min(W,Math.round(qw)));var H=Math.round(W*qh/qw),N=W*H;
-  var sd=src.getContext('2d').getImageData(0,0,sw,sh).data,gs=new Uint8Array(sw*sh);
-  for(var i=0;i<gs.length;i++)gs[i]=(sd[i*4]*77+sd[i*4+1]*151+sd[i*4+2]*28)>>8;
+  var gs,i;
+  if(OC&&OC.canvas===src&&OC.gs)gs=OC.gs;
+  else{var sd=src.getContext('2d').getImageData(0,0,sw,sh).data;gs=new Uint8Array(sw*sh);
+    for(i=0;i<gs.length;i++)gs[i]=(sd[i*4]*77+sd[i*4+1]*151+sd[i*4+2]*28)>>8;
+    if(OC&&OC.canvas===src)OC.gs=gs}
   var X0=P[0][0],Y0=P[0][1],X1=P[1][0],Y1=P[1][1],X2=P[2][0],Y2=P[2][1],X3=P[3][0],Y3=P[3][1];
   var dx1=X1-X2,dx2=X3-X2,dx3=X0-X1+X2-X3,dy1=Y1-Y2,dy2=Y3-Y2,dy3=Y0-Y1+Y2-Y3,den=dx1*dy2-dx2*dy1,hg=0,hh=0;
   if(Math.abs(den)>1e-9&&(dx3||dy3)){hg=(dx3*dy2-dx2*dy3)/den;hh=(dx1*dy3-dx3*dy1)/den}
@@ -434,7 +444,7 @@ $('cw').addEventListener('click',function(e){
 // ---------- çekim sonrası önizleme ve onay ----------
 var rp=null,RZ={z:1,X:0,Y:0,f:1,W:0,H:0,cw:0,ch:0},rptr={},rlast=0,rt0=0,rp0=null,rmoved=false;
 async function rview(p){
-  var b=await binarize(p,Math.min(2000,+$('res').value),+$('sens').value),mode=$('mode').value,
+  var b=await binarize(p,Math.min(1300,+$('res').value),+$('sens').value),mode=$('mode').value,
   c=document.createElement('canvas');c.width=b.w;c.height=b.h;
   var x=c.getContext('2d'),im=x.createImageData(b.w,b.h),d=im.data,bp=mode==='l'?2:4,lv=(1<<bp)-1;
   for(var y=0;y<b.h;y++)for(var xx=0;xx<b.w;xx++){var i=y*b.w+xx,v;
@@ -551,6 +561,11 @@ async function bookAuto(blob,quad,hint,vr){
 async function review(blob,quad,hint,vr){
   if(book){bookAuto(blob,quad,hint,vr);return}
   rp={blob:blob,rot:0,quad:quad||null,manual:!!quad,hint:hint||null,vr:vr||0};var me=rp;
+  if(auto&&$('fix').checked){var qa=null;
+    try{var c0=await orient(me,480);qa=detect(c0,true);
+      if((!qa||isFull(qa))&&me.hint&&me.vr&&Math.abs(c0.width/c0.height/me.vr-1)<.04)qa=me.hint}catch(e){}
+    if(rp!==me)return;
+    if(qa&&!isFull(qa)){me.quad=qa;rfinish(true);return}}
   $('rt').textContent=pn()+' · PDF’deki hali';
   $('rl').style.display='flex';$('rc').style.display='none';$('rOk').disabled=true;$('rv').classList.add('on');
   var cv=null;try{cv=await rview(me)}catch(e){}
