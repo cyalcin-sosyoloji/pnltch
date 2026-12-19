@@ -532,7 +532,17 @@ function tick(){
   var vw=vid.videoWidth,vh=vid.videoHeight,s=Math.min(1,(book?320:160)/Math.max(vw,vh));
   sc.width=Math.round(vw*s);sc.height=Math.round(vh*s);scx.drawImage(vid,0,0,sc.width,sc.height);
   var q=detect(sc,false);
-  spEMA=null;lastBF=null;
+  if(book){
+    var outerQ=q;
+    if(outerQ&&!isFull(outerQ)){
+      var sp=spineFind(sc,outerQ);
+      spEMA=(spEMA&&Math.abs(spEMA.t-sp.t)<.08&&Math.abs(spEMA.b-sp.b)<.08)?{t:spEMA.t*.6+sp.t*.4,b:spEMA.b*.6+sp.b*.4}:sp;
+      var spineTop=lerp(outerQ[0],outerQ[1],spEMA.t),spineBot=lerp(outerQ[3],outerQ[2],spEMA.b);
+      lastBF={L:[outerQ[0],spineTop,spineBot,outerQ[3]],R:[spineTop,outerQ[1],outerQ[2],spineBot]};
+    }else{
+      spEMA=null;lastBF={L:[[0.02,0.02],[0.5,0.02],[0.5,0.98],[0.02,0.98]],R:[[0.5,0.02],[0.98,0.02],[0.98,0.98],[0.5,0.98]]};
+    }
+  }else{spEMA=null;lastBF=null}
   lastQ=q;
   if(q&&prev&&qd(q,prev)<.03)stab++;else stab=q?1:0;prev=q;
   if(!armed){if(!q||qd(q,capQ)>.1)armed=true;stab=0}
@@ -670,7 +680,7 @@ function rrel(e){var r=$('rvw').getBoundingClientRect();return{x:e.clientX-r.lef
 })();
 var book=false,lastBF=null;
 $('bookB').onclick=function(){book=!book;this.setAttribute('aria-checked',book)};
-function pn(){return (book?'Kitap · ':'')+'Sayfa '+(pages.length+1)}
+function pn(){return book?'Kitap · '+(pages.length+1)+'–'+(pages.length+2)+'. sayfa':'Sayfa '+(pages.length+1)}
 function lerp(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
 var SPC=document.createElement('canvas'),spEMA=null;
 function spineFind(c,Q){
@@ -714,13 +724,25 @@ function seamRefine(d,w,h,r){
 function inset(q,f){var cx=(q[0][0]+q[1][0]+q[2][0]+q[3][0])/4,cy=(q[0][1]+q[1][1]+q[2][1]+q[3][1])/4;
   return q.map(function(p){return[p[0]+(cx-p[0])*f,p[1]+(cy-p[1])*f]})}
 async function bookAuto(blob,quad,hint,vr){
-  busy=true;var q=null;
-  try{var cv2=await orient({blob:blob,rot:0},640);q=detect(cv2,true);if(q&&isFull(q))q=null;if(!q&&hint&&!isFull(hint))q=hint}catch(e){}
-  add(blob,q?inset(cp(q),.01):null);busy=false}
+  busy=true;var r=null;
+  try{
+    var cv2=await orient({blob:blob,rot:0},640),
+    outerQ=detect(cv2,true)||(lastBF?[lastBF.L[0],lastBF.R[1],lastBF.R[2],lastBF.L[3]]:null),
+    sp=spineFind(cv2,outerQ);
+    if(hint&&spEMA){var okc=sp.conf>=.5&&Math.abs(sp.t-spEMA.t)<.05&&Math.abs(sp.b-spEMA.b)<.05;if(!okc)sp=spEMA}
+    if(outerQ&&!isFull(outerQ)){
+      var spineTop=lerp(outerQ[0],outerQ[1],sp.t),spineBot=lerp(outerQ[3],outerQ[2],sp.b);
+      r={L:[outerQ[0],spineTop,spineBot,outerQ[3]],R:[spineTop,outerQ[1],outerQ[2],spineBot]};
+    }
+  }catch(e){}
+  if(!r)r=(lastBF&&hint)?lastBF:{L:[[.03,.03],[.5,.03],[.5,.97],[.03,.97]],R:[[.5,.03],[.97,.03],[.97,.97],[.5,.97]]};
+  var g=uid();
+  [r.L,r.R].forEach(function(q){add(blob,inset(cp(q),.012));pages[pages.length-1].grp=g});
+  busy=false}
 async function review(blob,quad,hint,vr){
   if(book){
     await bookAuto(blob,quad,hint,vr);
-    openEd(pages.length-1);
+    if(pages.length>=2)openEd(pages.length-2);else openEd(pages.length-1);
     armed=false;stab=0;fs=0;busy=false;
     return;
   }
