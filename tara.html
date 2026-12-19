@@ -230,7 +230,10 @@ function comp(g,w,h,th,lab,stk){
     if(!best||cnt>best.cnt){best=E;best.cnt=cnt;best.bd=bd}
   }
   return best}
-function detect(c,deep){
+function closeRows(g,w,h,th){var o=new Uint8Array(g),G=Math.round(w*.12),y,x,last,b,k;
+  for(y=0;y<h;y++){b=y*w;last=-1;for(x=0;x<w;x++){if(g[b+x]>th){if(last>=0&&x-last>1&&x-last-1<=G)for(k=last+1;k<x;k++)o[b+k]=255;last=x}}}
+  return o}
+function detect(c,deep,bk){
   var sc=Math.min(1,320/Math.max(c.width,c.height)),w=Math.round(c.width*sc),h=Math.round(c.height*sc);
   var t=document.createElement('canvas');t.width=w;t.height=h;var tx=t.getContext('2d',{willReadFrequently:true});tx.drawImage(c,0,0,w,h);
   var d=tx.getImageData(0,0,w,h).data,n=w*h,g=new Uint8Array(n),hist=new Array(256).fill(0),i;
@@ -241,7 +244,7 @@ function detect(c,deep){
   var lab=new Uint8Array(n),stk=new Int32Array(n),ths=deep?[th,th+20,th-20,th+40,th-40]:[th],bestQ=null,bs=-9;
   ths.forEach(function(tt){
     if(tt<10||tt>245)return;
-    var E=comp(g,w,h,tt,lab,stk);if(!E||E.cnt<0.2*n)return;
+    var E=comp(bk?closeRows(g,w,h,tt):g,w,h,tt,lab,stk);if(!E||E.cnt<0.2*n)return;
     var Q=[E.a,E.c,E.b,E.d].map(function(e){return[Math.min(1,(e[1]+.5)/w),Math.min(1,(e[2]+.5)/h)]});
     var ar=0;for(var k=0;k<4;k++){var A1=Q[k],B1=Q[(k+1)%4];ar+=A1[0]*B1[1]-B1[0]*A1[1]}
     ar=Math.abs(ar)/2;if(ar<0.2)return;
@@ -531,7 +534,7 @@ function tick(){
   if(!stream||!vid.videoWidth||document.hidden||busy)return;
   var vw=vid.videoWidth,vh=vid.videoHeight,s=Math.min(1,(book?320:160)/Math.max(vw,vh));
   sc.width=Math.round(vw*s);sc.height=Math.round(vh*s);scx.drawImage(vid,0,0,sc.width,sc.height);
-  var q=detect(sc,false);
+  var q=detect(sc,false,book);
   if(book){
     var outerQ=q;
     if(outerQ&&!isFull(outerQ)){
@@ -563,13 +566,8 @@ function tick(){
     var cs2=Math.min(ov.width/vw,ov.height/vh),cx2=(ov.width-vw*cs2)/2,cy2=(ov.height-vh*cs2)/2;
     function mx(p){return p[0]*vw*cs2+cx2}function my(p){return p[1]*vh*cs2+cy2}
     ox.lineJoin='round';ox.lineWidth=Math.max(3,ov.width/120);ox.strokeStyle=col;
-    if(!(book&&lastBF)){ox.beginPath();q.forEach(function(p,i){ox[i?'lineTo':'moveTo'](mx(p),my(p))});ox.closePath();ox.fillStyle=col+'28';ox.fill();ox.stroke()}
-    if(book&&lastBF){var fz=Math.round(ov.width/12);ox.font='700 '+fz+'px system-ui';ox.textAlign='center';ox.textBaseline='middle';
-      [lastBF.L,lastBF.R].forEach(function(Q,qi){ox.beginPath();Q.forEach(function(p,i){ox[i?'lineTo':'moveTo'](mx(p),my(p))});ox.closePath();
-        ox.fillStyle=col+'30';ox.fill();ox.lineWidth=Math.max(2,ov.width/160);ox.strokeStyle=col;ox.stroke();
-        var cx=(Q[0][0]+Q[1][0]+Q[2][0]+Q[3][0])/4,cy=(Q[0][1]+Q[1][1]+Q[2][1]+Q[3][1])/4;
-        ox.globalAlpha=.85;ox.fillStyle='#fff';ox.fillText(String(pages.length+1+qi),mx([cx,cy]),my([cx,cy]));ox.globalAlpha=1});
-      ox.lineWidth=Math.max(3,ov.width/120);ox.strokeStyle=col}
+    {ox.beginPath();q.forEach(function(p,i){ox[i?'lineTo':'moveTo'](mx(p),my(p))});ox.closePath();ox.fillStyle=col+'28';ox.fill();ox.stroke()}
+    if(book&&lastBF&&spEMA){ox.save();ox.setLineDash([10,8]);ox.lineWidth=Math.max(2,ov.width/200);ox.beginPath();ox.moveTo(mx(lastBF.L[1]),my(lastBF.L[1]));ox.lineTo(mx(lastBF.L[2]),my(lastBF.L[2]));ox.stroke();ox.restore()}
     q.forEach(function(p){ox.beginPath();ox.arc(mx(p),my(p),Math.max(5,ov.width/55),0,7);ox.fillStyle='#fff';ox.fill();ox.stroke()})}
   $('ring').setAttribute('stroke-dasharray',(armed?(lock?1:Math.min(.85,stab/NEED*.85)):0)*214+' 214');
   $('pill').textContent=!armed?(book?'Sonraki sayfayı çevirin':'Sonraki kağıdı koyun'):!q?(book?'Açık kitabı kadraja alın':'Kağıdı kadraja alın'):lock?(auto?'Odaklandı · çekiliyor':'Odaklandı · çekebilirsiniz'):(stable?'Odaklanıyor…':'Sabit tutun');
@@ -727,7 +725,7 @@ async function bookAuto(blob,quad,hint,vr){
   busy=true;var r=null;
   try{
     var cv2=await orient({blob:blob,rot:0},640),
-    outerQ=detect(cv2,true)||(lastBF?[lastBF.L[0],lastBF.R[1],lastBF.R[2],lastBF.L[3]]:null),
+    outerQ=detect(cv2,true,true)||(lastBF?[lastBF.L[0],lastBF.R[1],lastBF.R[2],lastBF.L[3]]:null),
     sp=spineFind(cv2,outerQ);
     if(hint&&spEMA){var okc=sp.conf>=.5&&Math.abs(sp.t-spEMA.t)<.05&&Math.abs(sp.b-spEMA.b)<.05;if(!okc)sp=spEMA}
     if(outerQ&&!isFull(outerQ)){
