@@ -599,20 +599,16 @@ $('bookB').onclick=function(){book=!book;this.setAttribute('aria-checked',book)}
 function pn(){return book?'Kitap · '+(pages.length+1)+'–'+(pages.length+2)+'. sayfa':'Sayfa '+(pages.length+1)}
 function lerp(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
 function bookFind(d,w,h){
-  var k0=Math.max(w,h)/480,n=w*h,g=new Uint8Array(n),i,hist=new Array(64).fill(0);
-  for(i=0;i<n;i++){g[i]=(d[i*4]*77+d[i*4+1]*151+d[i*4+2]*28)>>8}
-  var x0=(w*.2)|0,x1=(w*.8)|0,y0=(h*.2)|0,y1=(h*.8)|0,x,y;
-  for(y=y0;y<y1;y++)for(x=x0;x<x1;x++)hist[g[y*w+x]>>2]++;
-  var pk=0,pm=-1;for(i=0;i<64;i++)if(hist[i]>pm){pm=hist[i];pk=i}
-  var peak=pk*4+2,lo=peak-31,hi=Math.min(255,peak+19),m=new Uint8Array(n);
-  for(i=0;i<n;i++)m[i]=(g[i]>=lo&&g[i]<=hi)?1:0;
-  function er(a){var o=new Uint8Array(n);for(var yy=0;yy<h;yy++)for(var xx=0;xx<w;xx++){var k=yy*w+xx;
-    if(a[k]&&xx>0&&xx<w-1&&yy>0&&yy<h-1&&a[k-1]&&a[k+1]&&a[k-w]&&a[k+w])o[k]=1}return o}
-  function di(a){var o=new Uint8Array(n);for(var yy=0;yy<h;yy++)for(var xx=0;xx<w;xx++){var k=yy*w+xx;
-    if(a[k]||(xx>0&&a[k-1])||(xx<w-1&&a[k+1])||(yy>0&&a[k-w])||(yy<h-1&&a[k+w]))o[k]=1}return o}
-  var t,oi=Math.max(1,Math.round(2*k0)),ci=Math.max(1,Math.round(4*k0)),rr=Math.max(2,Math.round(4*k0));
-  for(t=0;t<oi;t++)m=er(m);for(t=0;t<oi;t++)m=di(m);
-  for(t=0;t<ci;t++)m=di(m);for(t=0;t<ci;t++)m=er(m);
+  var n=w*h,g=new Uint8Array(n),i,hist=new Array(256).fill(0);
+  for(i=0;i<n;i++){var v=(d[i*4]*77+d[i*4+1]*151+d[i*4+2]*28)>>8;g[i]=v;hist[v]++}
+  var sum=0;for(i=0;i<256;i++)sum+=i*hist[i];
+  var wb=0,sb=0,mx=0,th=127;
+  for(i=0;i<256;i++){wb+=hist[i];if(!wb)continue;var wf=n-wb;if(!wf)break;sb+=i*hist[i];var mb=sb/wb,mf=(sum-sb)/wf,bv=wb*wf*(mb-mf)*(mb-mf);if(bv>mx){mx=bv;th=i}}
+  var m=new Uint8Array(n);
+  for(i=0;i<n;i++)m[i]=g[i]>=Math.max(40,th-25)?1:0;
+  function er(a){var o=new Uint8Array(n);for(var yy=1;yy<h-1;yy++)for(var xx=1;xx<w-1;xx++){var k=yy*w+xx;if(a[k]&&a[k-1]&&a[k+1]&&a[k-w]&&a[k+w])o[k]=1}return o}
+  function di(a){var o=new Uint8Array(n);for(var yy=1;yy<h-1;yy++)for(var xx=1;xx<w-1;xx++){var k=yy*w+xx;if(a[k]||a[k-1]||a[k+1]||a[k-w]||a[k+w])o[k]=1}return o}
+  m=er(m);m=di(m);m=di(m);m=er(m);
   var lab=new Int32Array(n),stk=new Int32Array(n),best=0,bc=0,id=0;
   for(i=0;i<n;i++){if(!m[i]||lab[i])continue;id++;var sp=0,c=0;stk[sp++]=i;lab[i]=id;
     while(sp){var q=stk[--sp],qx=q%w;c++;
@@ -621,100 +617,51 @@ function bookFind(d,w,h){
       if(q>=w&&m[q-w]&&!lab[q-w]){lab[q-w]=id;stk[sp++]=q-w}
       if(q<n-w&&m[q+w]&&!lab[q+w]){lab[q+w]=id;stk[sp++]=q+w}}
     if(c>bc){bc=c;best=id}}
-  if(!best||bc<.15*n)return null;
+  if(!best||bc<.10*n)return null;
   var bx0=w,bx1=0,by0=h,by1=0;
   for(y=0;y<h;y++)for(x=0;x<w;x++)if(lab[y*w+x]===best){if(x<bx0)bx0=x;if(x>bx1)bx1=x;if(y<by0)by0=y;if(y>by1)by1=y}
-  // yatay 3'lü kutu + çizgi (ridge) haritası
-  var c3=new Float32Array(n);
-  for(y=0;y<h;y++)for(x=1;x<w-1;x++)c3[y*w+x]=(g[y*w+x-1]+g[y*w+x]+g[y*w+x+1])/3;
-  var ya=by0+Math.round((by1-by0)*.15),yb=by1-Math.round((by1-by0)*.12),ym=(ya+yb)/2,
-      cxm=(bx0+bx1)/2,bww=bx1-bx0,ys=Math.max(1,Math.round(2*k0)),vals=[];
-  function ridge(xlo,xhi,amax){
-    var bs=-1e9,bxc=(xlo+xhi)/2,bt=0,xc,an,tn,k,xx;
-    for(xc=Math.round(xlo);xc<=xhi;xc++)for(an=-amax;an<=amax+.0001;an+=.01){
-      vals.length=0;tn=Math.tan(an);
-      for(y=ya;y<yb;y+=ys){xx=Math.round(xc+(y-ym)*tn);if(xx<=rr||xx>=w-rr-1)continue;
-        k=y*w+xx;vals.push((c3[k-rr]+c3[k+rr])/2-c3[k])}
-      if(vals.length<15)continue;vals.sort(function(p,q){return p-q});
-      var sc=vals[Math.floor(vals.length*.3)];
-      if(sc>bs){bs=sc;bxc=xc;bt=tn}}
-    return{x:bxc,t:bt,s:bs}}
-  var rd=ridge(cxm-bww*.15,cxm+bww*.15,.2),bxc=rd.x,bt=rd.t,bs=rd.s;
-  // metin blokları arasındaki boşluk: cilt çizgisi bu boşluğun içinde olmalı
-  var inkT=peak*.72,wl=Math.round(cxm-bww*.3),wr=Math.round(cxm+bww*.3),nrow=yb-ya,fr=[],gx;
-  for(x=Math.max(2,wl);x<Math.min(w-2,wr);x++){var ci=0;
-    for(y=ya;y<yb;y++)if(g[y*w+x]<inkT)ci++;
-    fr.push(ci<=Math.max(1,.012*nrow)?1:0)}
-  var runs=[],rs=-1;
-  for(i=0;i<=fr.length;i++){if(i<fr.length&&fr[i]){if(rs<0)rs=i}else if(rs>=0){runs.push([rs+Math.max(2,wl),i-1+Math.max(2,wl)]);rs=-1}}
-  var mr=[],mgp=Math.max(2,Math.round(bww*.025));
-  runs.forEach(function(r){if(mr.length&&r[0]-mr[mr.length-1][1]-1<=mgp)mr[mr.length-1][1]=r[1];else mr.push([r[0],r[1]])});
-  runs=mr;
-  var gap=null,gd=1e9;
-  runs.forEach(function(r){var len=r[1]-r[0]+1;if(len<bww*.012||len>bww*.22)return;
-    var cc=(r[0]+r[1])/2,dd=Math.abs(cc-bxc);if(dd<gd){gd=dd;gap=r}});
-  var gapUsed=0;
-  if(gap){var mg=bww*.012;
-    if(bxc<gap[0]-mg||bxc>gap[1]+mg){bxc=(gap[0]+gap[1])/2;bt=0;gapUsed=1}}
-  function ext(side){var E={a:[1e9,0,0],b:[-1e9,0,0],c:[-1e9,0,0],d:[1e9,0,0]},cnt=0;
-    for(var yy=0;yy<h;yy++)for(var xx=0;xx<w;xx++){if(lab[yy*w+xx]!==best)continue;
-      var s=xx-(bxc+(yy-ym)*bt);if(side<0?s>=0:s<0)continue;cnt++;
-      var ss=xx+yy,dd=xx-yy;
-      if(ss<E.a[0])E.a=[ss,xx,yy];if(ss>E.b[0])E.b=[ss,xx,yy];if(dd>E.c[0])E.c=[dd,xx,yy];if(dd<E.d[0])E.d=[dd,xx,yy]}
-    E.cnt=cnt;return E}
-  var Lh=ext(-1),Rh=ext(1);
-  if(Lh.cnt<.03*n||Rh.cnt<.03*n)return null;
-  var GT=[(Lh.c[1]+Rh.a[1])/2,(Lh.c[2]+Rh.a[2])/2],GB=[(Lh.b[1]+Rh.d[1])/2,(Lh.b[2]+Rh.d[2])/2];
-  function N(p){return[Math.min(1,Math.max(0,(p[0]+.5)/w)),Math.min(1,Math.max(0,(p[1]+.5)/h))]}
-  return{L:[N([Lh.a[1],Lh.a[2]]),N(GT),N(GB),N([Lh.d[1],Lh.d[2]])],
-         R:[N(GT),N([Rh.c[1],Rh.c[2]]),N([Rh.b[1],Rh.b[2]]),N(GB)],
-         dbg:{peak:peak,bxc:bxc,bt:bt,bs:bs,gap:gap,gapUsed:gapUsed}}
+  var bww=bx1-bx0,bhh=by1-by0;
+  if(bww<.2*w||bhh<.2*h)return null;
+  var cx0=Math.round(bx0+bww*.35),cx1=Math.round(bx0+bww*.65),
+      ya=Math.round(by0+bhh*.1),yb=Math.round(by1-bhh*.1),nrow=yb-ya;
+  var bestX=Math.round((bx0+bx1)/2),minInk=1e9;
+  for(x=cx0;x<=cx1;x++){
+    var inkCount=0,shadowSum=0;
+    for(y=ya;y<yb;y++){
+      var val=g[y*w+x];
+      if(val<th*.75)inkCount++;
+      shadowSum+=val;
+    }
+    var score=inkCount*10+shadowSum/(nrow||1);
+    if(score<minInk){minInk=score;bestX=x;}
+  }
+  var bxc=bestX;
+  var GT=[(bxc+.5)/w,(by0+.5)/h],GB=[(bxc+.5)/w,(by1+.5)/h];
+  var Lq=[[bx0/w,by0/h],GT,GB,[bx0/w,by1/h]],
+      Rq=[GT,[bx1/w,by0/h],[bx1/w,by1/h],GB];
+  function N(p){return[Math.min(1,Math.max(0,p[0])),Math.min(1,Math.max(0,p[1]))]}
+  return{L:Lq.map(N),R:Rq.map(N)}
 }
 
 function seamRefine(d,w,h,r){
-  var n=w*h,g=new Uint8Array(n),i;
-  for(i=0;i<n;i++)g[i]=(d[i*4]*77+d[i*4+1]*151+d[i*4+2]*28)>>8;
-  function lerp(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
-  var out={L:r.L.map(function(p){return p.slice()}),R:r.R.map(function(p){return p.slice()})},info={};
-  ['L','R'].forEach(function(sd){
-    var Q=r[sd],L=sd==='L',ot=L?Q[0]:Q[1],ob=L?Q[3]:Q[2],it=L?Q[1]:Q[0],ib=L?Q[2]:Q[3],
-        xo=(ot[0]+ob[0])/2*w,xi=(it[0]+ib[0])/2*w,pw=Math.abs(xi-xo);
-    if(pw<w*.15)return;
-    var zl=Math.round(pw*.36),za=L?Math.round(xo):Math.round(xo)-zl,zb=L?za+zl:Math.round(xo);
-    za=Math.max(3,za);zb=Math.min(w-4,zb);if(zb-za<30)return;
-    var ya=Math.round(Math.min(ot[1],ob[1])*h+(Math.abs(ob[1]-ot[1])*h)*.15),yb=Math.round(Math.max(ot[1],ob[1])*h-(Math.abs(ob[1]-ot[1])*h)*.15),
-        NS=32,sh=Math.max(2,Math.floor((yb-ya)/NS)),zw=zb-za,E=new Float32Array(zw),col=[];
-    if(yb-ya<NS*2)return;
-    for(var x=za;x<zb;x++){col.length=0;
-      for(var s=0;s<NS;s++){var sm=0,y0=ya+s*sh;
-        for(var y=y0;y<y0+sh;y++){var o=y*w+x;sm+=Math.abs(g[o]-(g[o-2]+g[o-1]+g[o]+g[o+1]+g[o+2])/5)}
-        col.push(sm/sh)}
-      col.sort(function(a,b){return a-b});E[x-za]=col[NS>>2]}
-    // yazı/kenar sütunlarını (E>2.5) dışla; geçerli sütunlar üzerinde ayrım noktası ara
-    var cs=new Float64Array(zw+1),cc=new Int32Array(zw+1);
-    var srt=Array.prototype.slice.call(E).sort(function(a,b){return a-b}),thr=Math.max(1.2,2.2*srt[zw>>1]),bad=new Uint8Array(zw),j;
-    for(i=0;i<zw;i++)if(E[i]>thr)for(j=Math.max(0,i-6);j<=Math.min(zw-1,i+6);j++)bad[j]=1;
-    for(i=0;i<zw;i++){var ok=!bad[i];cs[i+1]=cs[i]+(ok?E[i]:0);cc[i+1]=cc[i]+(ok?1:0)}
-    var best=-1,bs=0,mn=Math.round(zw*.08);
-    for(var sp=mn;sp<=zw-mn;sp++){
-      var c1=cc[sp],c2=cc[zw]-cc[sp];if(c1<zw*.1||c2<zw*.1)continue;
-      var m1=cs[sp]/c1,m2=(cs[zw]-cs[sp])/c2,inM=L?m2:m1,outM=L?m1:m2;
-      if(outM<inM*1.25||outM-inM<.08*(1+inM))continue;
-      var sc=(outM-inM)*Math.sqrt(Math.min(c1,c2));
-      if(sc>bs){bs=sc;best=sp}}
-    if(best<0)return;
-    var xs=za+best,dl=Math.abs(xi-xo)>0?(Math.abs(xs-xo)/pw):0;
-    info[sd]={seam:xs/w,t:dl};
-    var q=out[sd];
-    if(L){q[0]=lerp(Q[0],Q[1],dl);q[3]=lerp(Q[3],Q[2],dl)}else{q[1]=lerp(Q[1],Q[0],dl);q[2]=lerp(Q[2],Q[3],dl)}
-  });
-  out.seam=info;return out}
+  return r;
+}
 function inset(q,f){var cx=(q[0][0]+q[1][0]+q[2][0]+q[3][0])/4,cy=(q[0][1]+q[1][1]+q[2][1]+q[3][1])/4;
   return q.map(function(p){return[p[0]+(cx-p[0])*f,p[1]+(cy-p[1])*f]})}
 async function bookAuto(blob,quad,hint,vr){
   busy=true;var me={blob:blob,rot:0},r=null;
-  try{var cv=await orient(me,480);r=bookFind(cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height)}catch(e){}
-  if(r){try{var c2=await orient(me,1200),rr=seamRefine(c2.getContext('2d').getImageData(0,0,c2.width,c2.height).data,c2.width,c2.height,r);if(rr)r=rr}catch(e){}}
+  try{
+    var cv=await orient(me,480);
+    var imgD=cv.getContext('2d').getImageData(0,0,cv.width,cv.height);
+    r=bookFind(imgD.data,cv.width,cv.height);
+    var outerQ=detect(cv,true)||(lastBF?[lastBF.L[0],lastBF.R[1],lastBF.R[2],lastBF.L[3]]:null);
+    if(outerQ&&!isFull(outerQ)){
+      var spineTop=lerp(outerQ[0],outerQ[1],0.5),
+          spineBot=lerp(outerQ[3],outerQ[2],0.5);
+      r={L:[outerQ[0],spineTop,spineBot,outerQ[3]],
+         R:[spineTop,outerQ[1],outerQ[2],spineBot]};
+    }
+  }catch(e){}
   if(!r)r=(lastBF&&hint)?lastBF:{L:[[.03,.03],[.5,.03],[.5,.97],[.03,.97]],R:[[.5,.03],[.97,.03],[.97,.97],[.5,.97]]};
   var g=uid();
   [r.L,r.R].forEach(function(q){add(blob,inset(cp(q),.012));pages[pages.length-1].grp=g});
