@@ -846,10 +846,21 @@ function renderResult(){
 $('cOk').onclick=doWarp;
 document.querySelectorAll('#chips .chip').forEach(c=>c.onclick=()=>{ mode=c.dataset.m; busy(async()=>renderResult()); });
 $('rRot').onclick=()=>{ if(!warped) return; const t=new cv.Mat(), r=new cv.Mat(); cv.transpose(warped,t); cv.flip(t,r,1); t.delete(); warped.delete(); warped=r; renderResult(); };
+
+// yatay (açık kitap) görüntüyü kıvrımdan ikiye böl: sol sayfa, sonra sağ sayfa
+function addOut(){
+  const c=$('out'), W=c.width, H=c.height, add=(src,x,w)=>{ const t=document.createElement('canvas'); t.width=w; t.height=H; t.getContext('2d').drawImage(src,x,0,w,H,0,0,w,H); pages.push({url:t.toDataURL('image/jpeg',0.9),w,h:H}); };
+  if(W<=H*1.1){ pages.push({url:c.toDataURL('image/jpeg',0.9),w:W,h:H}); return; }
+  const d=c.getContext('2d').getImageData(0,Math.round(H*.1),W,Math.round(H*.8)).data, rows=Math.round(H*.8);
+  const a=Math.round(W*.35), b=Math.round(W*.65), col=[];
+  for(let x=a;x<b;x++){ let sum=0,k=0; for(let y=0;y<rows;y+=3){ const i=(y*W+x)*4; sum+=d[i]+d[i+1]+d[i+2]; k++; } col.push(sum/k); }
+  const r=Math.max(2,Math.round(W*.008)); let best=Math.floor((a+b)/2), bv=1e9;
+  for(let i=r;i<col.length-r;i++){ let m=0; for(let j=-r;j<=r;j++) m+=col[i+j]; if(m<bv){bv=m;best=a+i} }
+  add(c,0,best); add(c,best,W-best);
+}
 $('rBack').onclick=()=>{ toCrop(); };
 $('rAdd').onclick=()=>{
-  const url=$('out').toDataURL('image/jpeg',0.9);
-  pages.push({url,w:$('out').width,h:$('out').height}); renderPages();
+  addOut(); renderPages();
   if(warped){warped.delete();warped=null} cur=null;
   if(fromCam) backToCam(); else nextFile();
 };
