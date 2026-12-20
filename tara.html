@@ -71,6 +71,7 @@ h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.2px}
 <symbol id="i-l" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
 <symbol id="i-r" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
 <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></symbol>
+<symbol id="i-rot" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2M20 4v4h-4"/></symbol>
 <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol>
 </svg>
 
@@ -130,8 +131,9 @@ h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.2px}
     </div>
   </div>
   <div class="dock">
-    <div class="cols" style="grid-template-columns:1fr 1fr">
-      <button class="btn sec" id="rBack"><svg><use href="#i-l"/></svg>Köşeler</button>
+    <div class="cols">
+      <button class="btn sec hide" id="rBack"><svg><use href="#i-l"/></svg>Köşeler</button>
+      <button class="btn sec" id="rRot"><svg><use href="#i-rot"/></svg>Döndür</button>
       <button class="btn sec" id="rRetake"><svg><use href="#i-x"/></svg>Vazgeç</button>
     </div>
     <button class="btn" id="rAdd"><svg><use href="#i-ok"/></svg>Sayfayı ekle</button>
@@ -566,9 +568,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     list.sort((p,q)=>q.area-p.area);
     for(const it of list.slice(0,4)){
       if(it.area<w*h*0.12) break;
-      const c=contours.get(it.i); const q=hullToQuad(cv,c); c.delete();
+      const c=contours.get(it.i); const q=hullToQuad(cv,c); const ca=cv.contourArea(c); c.delete();
       const o=orderPts(q), A=polyArea(o)/(w*h);
-      if(A>=0.15 && A<=0.985 && angleOk(o)) out.push({pts:o,score:A});
+      if(A>=0.15 && A<=0.985 && angleOk(o)) out.push({pts:o,score:A*Math.pow(Math.min(1,ca/(polyArea(o)+1e-9)),3)});
     }
     contours.delete(); hier.delete();
   }
@@ -598,7 +600,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     if(out.length){
       // en büyük adayı seç; birbirine yakın adayların ortalamasını almak yerine en büyüğü yeterli
       out.sort((p,q)=>q.score-p.score);
-      return { pts: out[0].pts, found: true };
+      return { pts: (()=>{const p=out[0].pts,cx=p.reduce((a,q)=>a+q.x,0)/4,cy=p.reduce((a,q)=>a+q.y,0)/4;return p.map(q=>({x:q.x+(cx-q.x)*0.015,y:q.y+(cy-q.y)*0.015}))})(), found: true };
     }
     const mx=w*0.06,my=h*0.06;
     return { pts:[{x:mx,y:my},{x:w-mx,y:my},{x:w-mx,y:h-my},{x:mx,y:h-my}], found:false };
@@ -732,7 +734,7 @@ async function nextFile(){
     full.getContext('2d').drawImage(im,0,0,full.width,full.height);
     setupCur(full);
   });
-  toCrop();
+  await busy(async()=>warpNow()); show('res');
 }
 
 // ---- canlı kamera
@@ -796,9 +798,9 @@ async function captureFrame(){
     const full=document.createElement('canvas'); full.width=Math.round(v.videoWidth*s); full.height=Math.round(v.videoHeight*s);
     full.getContext('2d').drawImage(v,0,0,full.width,full.height);
     setupCur(full);
-    if(cur.found) warpNow();
+    warpNow();
   },'Çekiliyor…');
-  if(cur.found) show('res'); else toCrop();
+  show('res');
 }
 
 // ---- köşe sürükleme
@@ -843,6 +845,7 @@ function renderResult(){
 }
 $('cOk').onclick=doWarp;
 document.querySelectorAll('#chips .chip').forEach(c=>c.onclick=()=>{ mode=c.dataset.m; busy(async()=>renderResult()); });
+$('rRot').onclick=()=>{ if(!warped) return; const t=new cv.Mat(), r=new cv.Mat(); cv.transpose(warped,t); cv.flip(t,r,1); t.delete(); warped.delete(); warped=r; renderResult(); };
 $('rBack').onclick=()=>{ toCrop(); };
 $('rAdd').onclick=()=>{
   const url=$('out').toDataURL('image/jpeg',0.9);
